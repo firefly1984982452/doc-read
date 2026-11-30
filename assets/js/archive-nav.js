@@ -92,7 +92,7 @@
       if (!event.defaultPrevented && event.target.closest('.dropdown-nav-menu a')) setExpanded(item, false);
     });
     link.addEventListener('click', function (event) {
-      if (menuClass !== 'documentary-nav-menu' && !window.matchMedia('(hover: none), (max-width: 768px)').matches) return;
+      if (link.getAttribute('href') !== '#' && menuClass !== 'documentary-nav-menu' && !window.matchMedia('(hover: none), (max-width: 768px)').matches) return;
       event.preventDefault();
       event.stopPropagation();
       var expanded = item.dataset.dropdownTouchOpen !== 'true';
@@ -175,6 +175,7 @@
     document.querySelectorAll('.app-nav a').forEach(function (link) {
       if (link.textContent.trim() === '若华') enhancePageMenu(link, 'ruohua-nav-menu', '选择若华内容');
       if (link.textContent.trim() === '纪录片') enhancePageMenu(link, 'documentary-nav-menu', '选择纪录片');
+      if (link.textContent.trim() === '书单') enhancePageMenu(link, 'booklist-nav-menu', '选择书单');
       if (link.textContent.trim() === '全部书目') enhanceLibraryMenu(link);
     });
     loadYears().then(function (years) {

@@ -9,7 +9,7 @@ import { extractArticleTitle, planScreenshotPositions, safeFolderName } from './
 import { sendZhihuDraft, zhihuArticleTitle } from './lib/zhihu-draft.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const writableRoots = [path.join(root, 'docs/read'), path.join(root, 'docs/read-history')];
+const writableRoots = [path.join(root, 'docs/read'), path.join(root, 'docs/read-history'), path.join(root, 'docs/booklists')];
 const jobs = new Map();
 let runningJob = '';
 
@@ -140,7 +140,7 @@ async function requestBody(request) {
 }
 
 async function readableMarkdown(relative) {
-  if (!/^(?:docs\/read|docs\/read-history)\/.+\.md$/.test(relative)) {
+  if (!/^(?:docs\/read|docs\/read-history|docs\/booklists)\/.+\.md$/.test(relative)) {
     throw Object.assign(new Error('只允许导出阅读笔记 Markdown'), { status: 403 });
   }
   const candidate = path.resolve(root, relative);

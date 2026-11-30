@@ -31,7 +31,7 @@
   function currentMarkdownPath() {
     var route = (window.location.hash || '').split('?')[0].replace(/^#\//, '');
     try { route = decodeURIComponent(route); } catch (error) { /* Keep the original route. */ }
-    return route && /^(?:docs\/read|docs\/read-history)\//.test(route) ? route.replace(/\.md$/, '') + '.md' : '';
+    return route && /^(?:docs\/read|docs\/read-history|docs\/booklists)\//.test(route) ? route.replace(/\.md$/, '') + '.md' : '';
   }
 
   function searchableText(markdown) {

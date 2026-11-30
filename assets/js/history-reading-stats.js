@@ -10,7 +10,7 @@
 
   function isArticle(hash) {
     var route = routePath(hash);
-    return /^docs\/(?:read|read-history|other)\/.+/.test(route) || route === 'docs/think/think';
+    return /^docs\/(?:read|read-history|booklists|other)\/.+/.test(route) || route === 'docs/think/think';
   }
 
   function bodyText(node) {

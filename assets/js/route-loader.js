@@ -17,7 +17,7 @@
     var route = currentRoute();
     var needsReadingData = route === '#/' || /^#\/docs\/(?:latest|library)(?:[.?/#]|$)/.test(route);
     var isYearArchive = /^#\/docs\/years\/\d{4}(?:\.md)?(?:[?#]|$)/.test(route);
-    var isReadingNote = /^#\/docs\/(?:read|read-history)\//.test(route);
+    var isReadingNote = /^#\/docs\/(?:read|read-history|booklists)\//.test(route);
     var decodedRoute = route;
     try { decodedRoute = decodeURIComponent(route); } catch (error) { /* Ignore malformed routes. */ }
     var isRuohua = /^#\/docs\/other\/若华(?:阅读笔记|日记)(?:\.md)?$/.test(decodedRoute);

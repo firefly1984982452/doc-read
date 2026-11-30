@@ -772,7 +772,7 @@
   }
 
   function updateVisibility() {
-    var isReadingNote = /^#\/docs\/(?:read|read-history)\//.test(window.location.hash);
+    var isReadingNote = /^#\/docs\/(?:read|read-history|booklists)\//.test(window.location.hash);
     if (tools) tools.hidden = !isReadingNote;
     else {
       [wechatButton, zhihuButton].forEach(function (copyButton) {
@@ -881,7 +881,7 @@
       }
       var route;
       try { route = decodeURIComponent(location.hash.split('?')[0].replace(/^#\//, '')).replace(/\.md$/, '') + '.md'; } catch (_) { return; }
-      if (!/^(docs\/read|docs\/read-history)\/.+\.md$/.test(route)) return;
+      if (!/^(docs\/read|docs\/read-history|docs\/booklists)\/.+\.md$/.test(route)) return;
       zhihuButton.disabled = true;
       zhihuButton.setAttribute('aria-busy', 'true');
       function status(message) { toast.textContent = message; toast.hidden = false; clearTimeout(toast.docReadTimer); }

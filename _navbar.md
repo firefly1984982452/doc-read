@@ -24,4 +24,6 @@
 - [纪录片](#)
   - [中国通史](/docs/read-history/《中国通史》纪录片学习笔记.md)
   - [世界通史](/docs/read-history/《世界通史》纪录片学习笔记.md)
+- [书单](#)
+  - [许飞的书单](/docs/booklists/许飞的书单.md)
 - [关于](/docs/think/about.md)

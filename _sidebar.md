@@ -27,6 +27,9 @@
   - [中国通史](/docs/read-history/《中国通史》纪录片学习笔记.md)
   - [世界通史](/docs/read-history/《世界通史》纪录片学习笔记.md)
 
+- **书单**
+  - [许飞的书单](/docs/booklists/许飞的书单.md)
+
 - **专题阅读**
   - [《黄帝内经》](/docs/read/徐文兵、梁冬《黄帝内经》.md)
   - [《庄子》](/docs/read/庄周《庄子》.md)

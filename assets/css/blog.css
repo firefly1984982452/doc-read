@@ -781,6 +781,7 @@ body:not(.close) .content { left: var(--sidebar-width); }
 .reading-note-page .markdown-section > p.reading-date + hr {
   margin: .9rem 0 1.15rem;
 }
+.reading-note-page .markdown-section > h1,
 .reading-note-page .article-title-row .article-title {
   border: 0;
   font-size: 20px;
