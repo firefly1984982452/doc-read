@@ -27,12 +27,13 @@
 <script>
 'use strict';
 const modules=['樊登讲书','非凡精读馆','李蕾讲经典'];
+const all='全部';
 const byId=id=>document.getElementById(id);
 const data=new Map();
 let catalog={};
 const dateFormatter=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit'});
 const date=timestamp=>timestamp && Number.isFinite(Number(timestamp))?dateFormatter.format(Number(timestamp)).replaceAll('-','.'):'';
-let selected=modules[0],category='全部',year='全部',order='最新',pages=[],loaded=0,total=0;
+let selected=modules[0],category=all,year=all,order='最新',pages=[],loaded=0,total=0;
 function buttons(id,labels,current,select){
   byId(id).replaceChildren(...labels.map(label=>{
     const button=document.createElement('button');
@@ -99,22 +100,34 @@ function appendPage(){
   const shown=byId('cards').childElementCount;
   byId('status').textContent=total?`共 ${total} 条 · 已显示 ${shown} 条（${loaded}/${pages.length} 页）${shown===total?' · 已全部加载':''}`:'没有符合条件的书目';
 }
+function paginate(books){
+  const pageSize=30;
+  return Array.from({length:Math.ceil(books.length/pageSize)},(_,index)=>books.slice(index*pageSize,(index+1)*pageSize));
+}
+function combinePages(pageLists){
+  const books=new Map();
+  for(const book of pageLists.flat(2)){
+    const id=String(book.bookId);
+    if(!books.has(id))books.set(id,book);
+  }
+  return paginate([...books.values()].sort((left,right)=>Number(right.publishTime??0)-Number(left.publishTime??0)));
+}
 function reset(){
   const categories=catalog[selected];
   const modulePages=data.get(selected);
-  const original=category==='全部'?modulePages:categories.find(entry=>entry.name===category).pages;
+  const original=category===all?modulePages:categories.find(entry=>entry.name===category).pages;
   const books=original.flat();
   const years=[...new Set(modulePages.flat().map(book=>date(book.publishTime).slice(0,4)).filter(Boolean))].sort().reverse().map(value=>`${value}年`);
-  buttons('modules',modules,selected,label=>{selected=label;category='全部';year='全部';order='最新';});
-  buttons('categories',['全部',...categories.map(entry=>entry.name)],category,label=>category=label);
-  buttons('years',['全部',...years],year,label=>year=label);
+  buttons('modules',[all,...modules],selected,label=>{selected=label;category=year=all;order='最新';});
+  buttons('categories',[all,...categories.map(entry=>entry.name)],category,label=>category=label);
+  buttons('years',[all,...years],year,label=>year=label);
   buttons('orders',['最新','最热','豆瓣评分从高到低'],order,label=>order=label);
-  const matching=year==='全部'?books:books.filter(book=>date(book.publishTime).startsWith(year.slice(0,4)));
+  const matching=year===all?books:books.filter(book=>date(book.publishTime).startsWith(year.slice(0,4)));
   total=matching.length;
   if(order==='最热')matching.sort((left,right)=>Number(right.playCount??0)-Number(left.playCount??0));
   if(order==='豆瓣评分从高到低')matching.sort((left,right)=>
     (hasRating(right)?right.doubanRating:-Infinity)-(hasRating(left)?left.doubanRating:-Infinity));
-  pages=year==='全部'&&order==='最新'?original:Array.from({length:Math.ceil(total/30)},(_,index)=>matching.slice(index*30,index*30+30));
+  pages=year===all&&order==='最新'?original:paginate(matching);
   loaded=0;
   byId('cards').replaceChildren();
   appendPage();
@@ -128,9 +141,18 @@ async function load(read){
   if(pairs.some(([,value])=>!validPages(value)||!value.length))throw Error('JSON 不是有效的分页书单');
   if(modules.some(name=>!Array.isArray(topics?.[name])||!topics[name].length||topics[name].some(entry=>!entry?.name||!validPages(entry.pages))))throw Error('JSON 不是有效的专题分类');
   for(const [name,value] of pairs)data.set(name,value);
-  catalog=topics;
+  data.set(all,combinePages(pairs.map(([,value])=>value)));
+  const topicPages=new Map();
+  for(const module of modules){
+    for(const {name,pages} of topics[module]){
+      if(!topicPages.has(name))topicPages.set(name,[]);
+      topicPages.get(name).push(pages);
+    }
+  }
+  const allTopics=[...topicPages].map(([name,pageLists])=>({name,pages:combinePages(pageLists)}));
+  catalog={...topics,[all]:allTopics};
   selected=modules[0];
-  category=year='全部';
+  category=year=all;
   order='最新';
   reset();
 }
