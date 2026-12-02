@@ -13,6 +13,12 @@
 .read-bookmark{position:absolute;top:11px;right:12px;width:12px;height:16px;background:#9b6500;clip-path:polygon(0 0,100% 0,100% 100%,50% 76%,0 100%);cursor:help}
 .read-bookmark::after{content:'';position:absolute;top:3px;left:4px;width:3px;height:6px;border:solid #fff;border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
 .card.has-rating .read-bookmark{right:56px}
+.rating-corner.wide{width:108px}
+.rating-corner.reference{background:#f3e8bd;color:#655218}
+.rating-corner.reference:hover,.rating-corner.reference:focus-visible{background:#e8d798}
+.card.has-wide-rating h2{padding-right:90px}
+.card.has-wide-rating .summary{padding-right:55px}
+.card.has-wide-rating .read-bookmark{right:88px}
 </style>
 </head>
 <body>
@@ -53,8 +59,8 @@ function line(tag,className,text){
   node.textContent=text;
   return node;
 }
-const hasRating=book=>Number.isFinite(book.doubanRating)&&
-  /^https:\/\/book\.douban\.com\/subject\/\d+\/$/.test(book.doubanUrl);
+const hasDoubanLink=book=>/^https:\/\/book\.douban\.com\/subject\/\d+\/$/.test(book.doubanUrl);
+const hasRating=book=>hasDoubanLink(book)&&Number.isFinite(book.doubanRating);
 function card(book){
   const wrapper=line('article','card','');
   const link=line('a','book-link','');
@@ -75,11 +81,22 @@ function card(book){
   details.append(line('h2','',book.title),summary,line('div','date',published?`${published}上新`:''),bottom);
   link.append(cover,details);
   wrapper.append(link);
-  if(hasRating(book)){
-    const score=book.doubanRating.toFixed(1);
+  if(hasDoubanLink(book)){
+    const scored=Number.isFinite(book.doubanRating);
+    const reference=scored&&book.doubanMatch==='most_rated';
+    const score=scored?book.doubanRating.toFixed(1):'暂无评分';
     const rating=line('a','rating-corner','');
-    rating.setAttribute('aria-label',`豆瓣评分 ${score}，打开豆瓣条目`);
-    rating.append(line('span','rating-icon','豆'),line('span','',score));
+    rating.title=scored?`豆瓣评分 ${score}`:'豆瓣条目暂无评分';
+    if(reference){
+      rating.title=`豆瓣参考评分 ${score}，取自同一作品中评价人数最多的版本`;
+      rating.classList.add('reference');
+    }
+    if(reference||!scored){
+      rating.classList.add('wide');
+      wrapper.classList.add('has-wide-rating');
+    }
+    rating.setAttribute('aria-label',`${rating.title}，打开豆瓣条目`);
+    rating.append(line('span','rating-icon','豆'),line('span','',reference?`${score} 参考`:score));
     wrapper.classList.add('has-rating');
     rating.href=book.doubanUrl;
     rating.target='_blank';
