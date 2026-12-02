@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildBookMetadata, noteMetadata, parseLibraryPreferences, parseYear } from './lib/reading-data.mjs';
+import { addAnnualReadingEvidence, buildFanshuReadIds, noteReadingEvidence } from './lib/fanshu-read.mjs';
 import { typoRules } from './lib/typo-rules.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -83,11 +84,13 @@ const noteFiles = markdownFiles.filter((file) =>
 const libraryMarkdown = await fs.readFile(path.join(root, 'docs/library.md'), 'utf8');
 const libraryPreferences = parseLibraryPreferences(libraryMarkdown);
 const noteSources = [];
+const fanshuNoteEvidence = new Map();
 const catalogItems = [];
 const searchItems = [];
 for (const relative of noteFiles) {
   const markdown = await fs.readFile(path.join(root, relative), 'utf8');
   const metadata = noteMetadata(markdown, relative, libraryPreferences);
+  if (relative.startsWith('docs/read/')) fanshuNoteEvidence.set(metadata.id, noteReadingEvidence(markdown));
   noteSources.push(metadata);
   catalogItems.push({ title: metadata.title, path: `/${relative}` });
   searchItems.push({ title: metadata.title, path: metadata.path, text: plainText(markdown) });
@@ -150,11 +153,18 @@ const yearFiles = markdownFiles
   .filter((file) => /^docs\/years\/\d{4}\.md$/.test(file))
   .sort();
 const years = [];
+const annualReadEvidence = new Map();
 for (const relative of yearFiles) {
   const year = Number(path.basename(relative, '.md'));
   const markdown = await fs.readFile(path.join(root, relative), 'utf8');
+  addAnnualReadingEvidence(markdown, annualReadEvidence);
   years.push(parseYear(markdown, year, libraryPreferences));
 }
+const fanshuModules = await Promise.all(['樊登讲书', '非凡精读馆', '李蕾讲经典'].map(async (module) =>
+  JSON.parse(await fs.readFile(path.join(root, 'fanshu', `${module}.json`), 'utf8'))
+));
+const fanshuReadIds = buildFanshuReadIds(fanshuModules.flat(2), fanshuNoteEvidence, annualReadEvidence);
+await fs.writeFile(path.join(root, 'fanshu/已读.json'), `${JSON.stringify(fanshuReadIds)}\n`, 'utf8');
 const books = buildBookMetadata(noteSources, years);
 await fs.writeFile(
   path.join(root, 'assets/data/reading-data.json'),

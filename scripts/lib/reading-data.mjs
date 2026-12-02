@@ -66,6 +66,10 @@ export function inferPreference(record, libraryPreferences) {
   return '其他';
 }
 
+export function matchAnnualBook(line) {
+  return line.match(/^\s*-\s+\[([^\n]+?)\]\((\/docs\/(?:read|read-history)\/[^)]+?)(?:\.md)?\)\s*$/);
+}
+
 export function parseYear(markdown, year, libraryPreferences = new Map()) {
   const months = Array(12).fill(0);
   const wordMonths = new Map();
@@ -81,7 +85,7 @@ export function parseYear(markdown, year, libraryPreferences = new Map()) {
       continue;
     }
 
-    const recordMatch = line.match(/^\s*-\s+\[([^\n]+?)\]\((\/docs\/(?:read|read-history)\/[^)]+?)(?:\.md)?\)\s*$/);
+    const recordMatch = matchAnnualBook(line);
     if (!recordMatch) continue;
     if (!Number.isInteger(currentMonth) || currentMonth < 1 || currentMonth > 12) {
       throw new Error(`${year} 年存在未归入有效月份的阅读记录：${line.trim()}`);
