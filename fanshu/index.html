@@ -6,7 +6,9 @@
 <title>帆书 · 在线书单</title>
 <link rel="icon" type="image/png" sizes="64x64" href="./favicon-dan.png">
 <style>
-:root{font:16px system-ui,sans-serif;color:#444;background:#fff;--yellow:#ffcd00}*{box-sizing:border-box}body{margin:0}header{border-bottom:1px solid #eee}header div,main{width:min(1200px,94%);margin:auto}header div{padding:18px 0;font-size:24px;font-weight:750}header small{font-size:14px;color:#888;font-weight:400}nav{display:flex;flex-wrap:wrap;gap:10px;padding:16px 0;border-bottom:1px dashed #ccc}button,a{font:inherit}button{cursor:pointer;color:inherit;background:transparent;border:0;border-radius:8px;padding:6px 10px}button[aria-pressed=true]{background:var(--yellow)}button:focus-visible,a:focus-visible{outline:2px solid #9b7200;outline-offset:2px}#status{color:#777;font-size:14px;min-height:21px;margin:14px 0 22px}#cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px}.card{min-width:0;display:flex;gap:14px;background:#f7f7f7;border-radius:11px;padding:14px;color:inherit;text-decoration:none}.card:hover{box-shadow:0 5px 16px #0001}.cover{width:87px;height:116px;object-fit:cover;border-radius:5px;background:#eee;flex:none}.details{min-width:0;flex:1;display:flex;flex-direction:column;gap:5px}h2{font-size:17px;margin:0;font-weight:650}.summary,.date,.bottom{font-size:14px;color:#777}.summary{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.bottom{display:flex;align-items:end;justify-content:space-between;margin-top:auto;gap:5px}.play,#more{border:1px solid #ddd;border-radius:7px;background:#fff;white-space:nowrap;padding:4px 8px;color:#444}.play::before{content:'▶ ';color:#e7a900}footer{text-align:center;padding:36px 0 54px}#more{padding:8px 14px}#local-note{margin:14px 0;color:#555;font-size:14px}#local-note a{color:#725400}@media(max-width:950px){#cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}}@media(max-width:600px){#cards{grid-template-columns:1fr}}
+:root{font:16px system-ui,sans-serif;color:#444;background:#fff;--yellow:#ffcd00}*{box-sizing:border-box}body{margin:0}header{border-bottom:1px solid #eee}header div,main{width:min(1200px,94%);margin:auto}header div{padding:18px 0;font-size:24px;font-weight:750}header small{font-size:14px;color:#888;font-weight:400}nav,.filter-row{display:flex;flex-wrap:wrap;gap:10px;padding:16px 0;border-bottom:1px dashed #ccc}button,a{font:inherit}button{cursor:pointer;color:inherit;background:transparent;border:0;border-radius:8px;padding:6px 10px}button[aria-pressed=true]{background:var(--yellow)}button:focus-visible,a:focus-visible{outline:2px solid #9b7200;outline-offset:2px}#status{color:#777;font-size:14px;min-height:21px;margin:14px 0 22px}#cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px}.card{min-width:0;display:flex;gap:14px;background:#f7f7f7;border-radius:11px;padding:14px;color:inherit;text-decoration:none}.card:hover{box-shadow:0 5px 16px #0001}.cover{width:87px;height:116px;object-fit:cover;border-radius:5px;background:#eee;flex:none}.details{min-width:0;flex:1;display:flex;flex-direction:column;gap:5px}h2{font-size:17px;margin:0;font-weight:650}.summary,.date,.bottom{font-size:14px;color:#777}.summary{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.bottom{display:flex;align-items:end;justify-content:space-between;margin-top:auto;gap:5px}.play,#more{border:1px solid #ddd;border-radius:7px;background:#fff;white-space:nowrap;padding:4px 8px;color:#444}.play::before{content:'▶ ';color:#e7a900}footer{text-align:center;padding:36px 0 54px}#more{padding:8px 14px}#local-note{margin:14px 0;color:#555;font-size:14px}#local-note a{color:#725400}@media(max-width:950px){#cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}}@media(max-width:600px){#cards{grid-template-columns:1fr}}
+.filter-row[hidden]{display:none}
+.reading-option{position:relative}.reading-option input{position:absolute;opacity:0;width:1px;height:1px;margin:0}.reading-option span{display:block;border-radius:8px;padding:6px 10px;cursor:pointer}.reading-option input:checked+span{background:var(--yellow)}.reading-option input:focus-visible+span{outline:2px solid #9b7200;outline-offset:2px}.reading-option input:disabled+span{color:#777;cursor:default}#reading-unavailable{align-self:center;color:#777;font-size:14px}
 .card{flex-direction:column;gap:8px}.book-link{display:flex;gap:14px;color:inherit;text-decoration:none}.mind-map{color:#725400;text-decoration:underline;font-size:14px;width:fit-content}
 .card{position:relative}.card.has-read-bookmark h2{padding-right:18px}.card.has-rating h2{padding-right:58px}.card.has-rating .summary{padding-right:34px}
 .rating-corner{position:absolute;top:0;right:0;width:76px;height:70px;display:flex;align-items:flex-start;justify-content:flex-end;gap:3px;padding:9px 7px 0 0;border-top-right-radius:11px;background:#dcefe0;color:#205b36;clip-path:polygon(0 0,100% 0,100% 100%);font-size:13px;font-weight:750;text-decoration:none;font-variant-numeric:tabular-nums}.rating-icon{font-size:11px;line-height:17px}.rating-corner:hover,.rating-corner:focus-visible{background:#bddfc6}
@@ -31,6 +33,12 @@
 <nav id="modules" aria-label="模块"></nav>
 <nav id="categories" aria-label="专题分类"></nav>
 <nav id="years" aria-label="年份"></nav>
+<div id="reading" class="filter-row" role="radiogroup" aria-label="阅读状态" hidden>
+  <label class="reading-option"><input type="radio" name="reading-status" value="all" checked><span>全部</span></label>
+  <label class="reading-option"><input type="radio" name="reading-status" value="read"><span>已读</span></label>
+  <label class="reading-option"><input type="radio" name="reading-status" value="unread"><span>未读</span></label>
+  <span id="reading-unavailable" hidden>已读记录暂不可用</span>
+</div>
 <nav id="orders" aria-label="排序"></nav>
 <p id="status" role="status"></p>
 <section id="cards" aria-label="书目"></section>
@@ -41,9 +49,11 @@
 const modules=['樊登讲书','非凡精读馆','李蕾讲经典'];
 const all='全部';
 const byId=id=>document.getElementById(id);
+const readingFilters=byId('reading');
 const data=new Map();
 let catalog={};
-let readIds=new Set();
+let readIds=null;
+let readingStatus='all';
 const dateFormatter=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit'});
 const date=timestamp=>timestamp && Number.isFinite(Number(timestamp))?dateFormatter.format(Number(timestamp)).replaceAll('-','.'):'';
 let selected=modules[0],category=all,year=all,order='最新',pages=[],loaded=0,total=0;
@@ -64,6 +74,7 @@ function line(tag,className,text){
 }
 const hasDoubanLink=book=>/^https:\/\/book\.douban\.com\/subject\/\d+\/$/.test(book.doubanUrl);
 const hasRating=book=>hasDoubanLink(book)&&Number.isFinite(book.doubanRating);
+const isRead=book=>readIds?.has(String(book.bookId))??false;
 function card(book){
   const wrapper=line('article','card','');
   const link=line('a','book-link','');
@@ -106,7 +117,7 @@ function card(book){
     rating.rel='noopener noreferrer';
     wrapper.append(rating);
   }
-  if(readIds.has(String(book.bookId))){
+  if(isRead(book)){
     const bookmark=line('span','read-bookmark','');
     bookmark.setAttribute('role','img');
     bookmark.setAttribute('aria-label','已读');
@@ -148,18 +159,19 @@ function reset(){
   const categories=catalog[selected];
   const modulePages=data.get(selected);
   const original=category===all?modulePages:categories.find(entry=>entry.name===category).pages;
-  const books=original.flat();
   const years=[...new Set(modulePages.flat().map(book=>date(book.publishTime).slice(0,4)).filter(Boolean))].sort().reverse().map(value=>`${value}年`);
   buttons('modules',[all,...modules],selected,label=>{selected=label;category=year=all;order='最新';});
   buttons('categories',[all,...categories.map(entry=>entry.name)],category,label=>category=label);
   buttons('years',[all,...years],year,label=>year=label);
   buttons('orders',['最新','最热','豆瓣评分从高到低'],order,label=>order=label);
-  const matching=year===all?books:books.filter(book=>date(book.publishTime).startsWith(year.slice(0,4)));
+  const matching=original.flat().filter(book=>
+    (year===all||date(book.publishTime).startsWith(year.slice(0,4)))&&
+    (readingStatus==='all'||isRead(book)===(readingStatus==='read')));
   total=matching.length;
   if(order==='最热')matching.sort((left,right)=>Number(right.playCount??0)-Number(left.playCount??0));
   if(order==='豆瓣评分从高到低')matching.sort((left,right)=>
     (hasRating(right)?right.doubanRating:-Infinity)-(hasRating(left)?left.doubanRating:-Infinity));
-  pages=year===all&&order==='最新'?original:paginate(matching);
+  pages=year===all&&order==='最新'&&readingStatus==='all'?original:paginate(matching);
   loaded=0;
   byId('cards').replaceChildren();
   appendPage();
@@ -169,7 +181,7 @@ async function load(read){
   const [pairs,topics,reading]=await Promise.all([
     Promise.all(modules.map(async name=>[name,await read(name)])),
     read('专题分类'),
-    read('已读').catch(()=>[])
+    read('已读').catch(()=>null)
   ]);
   if(pairs.some(([,value])=>!validPages(value)||!value.length))throw Error('JSON 不是有效的分页书单');
   if(modules.some(name=>!Array.isArray(topics?.[name])||!topics[name].length||topics[name].some(entry=>!entry?.name||!validPages(entry.pages))))throw Error('JSON 不是有效的专题分类');
@@ -184,13 +196,21 @@ async function load(read){
   }
   const allTopics=[...topicPages].map(([name,pageLists])=>({name,pages:combinePages(pageLists)}));
   catalog={...topics,[all]:allTopics};
-  readIds=new Set(Array.isArray(reading)?reading:[]);
+  readIds=Array.isArray(reading)&&reading.every(id=>typeof id==='string'&&/^\d+$/.test(id))?new Set(reading):null;
+  readingStatus='all';
+  for(const option of readingFilters.querySelectorAll('input')){
+    option.checked=option.value===readingStatus;
+    option.disabled=!readIds&&option.value!=='all';
+  }
+  byId('reading-unavailable').hidden=Boolean(readIds);
+  readingFilters.hidden=false;
   selected=modules[0];
   category=year=all;
   order='最新';
   reset();
 }
 byId('more').onclick=appendPage;
+readingFilters.onchange=event=>{readingStatus=event.target.value;reset();};
 load(async name=>{
   const response=await fetch(`./${encodeURIComponent(name)}.json`);
   if(!response.ok)throw Error(`无法加载 ${name}.json（${response.status}）`);
