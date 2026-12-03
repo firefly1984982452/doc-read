@@ -10,8 +10,11 @@
 .card{flex-direction:column;gap:8px}.book-link{display:flex;gap:14px;color:inherit;text-decoration:none}.mind-map{color:#725400;text-decoration:underline;font-size:14px;width:fit-content}
 .card{position:relative}.card.has-read-bookmark h2{padding-right:18px}.card.has-rating h2{padding-right:58px}.card.has-rating .summary{padding-right:34px}
 .rating-corner{position:absolute;top:0;right:0;width:76px;height:70px;display:flex;align-items:flex-start;justify-content:flex-end;gap:3px;padding:9px 7px 0 0;border-top-right-radius:11px;background:#dcefe0;color:#205b36;clip-path:polygon(0 0,100% 0,100% 100%);font-size:13px;font-weight:750;text-decoration:none;font-variant-numeric:tabular-nums}.rating-icon{font-size:11px;line-height:17px}.rating-corner:hover,.rating-corner:focus-visible{background:#bddfc6}
-.read-bookmark{position:absolute;top:11px;right:12px;width:12px;height:16px;background:#9b6500;clip-path:polygon(0 0,100% 0,100% 100%,50% 76%,0 100%);cursor:help}
-.read-bookmark::after{content:'';position:absolute;top:3px;left:4px;width:3px;height:6px;border:solid #fff;border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
+.read-bookmark{position:absolute;top:8.5px;right:12px;width:14px;height:18px;z-index:1;cursor:default}
+.read-bookmark-icon{display:block;width:100%;height:100%;background:#9b6500;clip-path:polygon(0 0,100% 0,100% 100%,50% 76%,0 100%)}
+.read-bookmark-icon::after{content:'';position:absolute;top:3.5px;left:5px;width:4px;height:7px;border:solid #fff;border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
+.read-bookmark-tooltip{visibility:hidden;position:absolute;bottom:calc(100% + 5px);left:50%;transform:translateX(-50%);padding:3px 7px;border-radius:4px;background:#463820;color:#fff;font-size:12px;line-height:16px;white-space:nowrap;pointer-events:none}
+.read-bookmark:hover .read-bookmark-tooltip{visibility:visible}
 .card.has-rating .read-bookmark{right:56px}
 .rating-corner.wide{width:108px}
 .rating-corner.reference{background:#f3e8bd;color:#655218}
@@ -107,7 +110,7 @@ function card(book){
     const bookmark=line('span','read-bookmark','');
     bookmark.setAttribute('role','img');
     bookmark.setAttribute('aria-label','已读');
-    bookmark.title='已读';
+    bookmark.append(line('span','read-bookmark-icon',''),line('span','read-bookmark-tooltip','已读'));
     wrapper.classList.add('has-read-bookmark');
     wrapper.append(bookmark);
   }
