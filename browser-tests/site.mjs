@@ -3,10 +3,11 @@ import { before, after, test } from 'node:test';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { existsSync } from 'node:fs';
-import { mkdir } from 'node:fs/promises';
+import { mkdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { createServer } from 'node:net';
 import { chromium } from 'playwright-core';
+import { registerYearArchiveSpacing } from './year-archive-spacing.mjs';
 
 let browser, server, origin;
 before(async () => {
@@ -46,6 +47,92 @@ async function pageFor(t, viewport = { width: 1280, height: 900 }) {
   t.after(() => assert.deepEqual(errors, [], 'no uncaught browser errors'));
   return page;
 }
+registerYearArchiveSpacing({ test, pageFor, origin: () => origin });
+
+test('pending archive separates school grades from dated books and restarts numbering at one', async t => {
+  const page = await pageFor(t);
+  await page.goto(origin + '/#/docs/pending-archive');
+  await page.waitForFunction(() => window.DOC_READ_PAGE_SOURCE?.path === 'docs/pending-archive.md' &&
+    document.querySelector('.markdown-section li a[href^="#/docs/read/"]'));
+  const article = page.locator('.markdown-section');
+  const noteSelector = 'li a[href^="#/docs/read/"]';
+  const headings = article.locator(':scope > h2');
+  const labels = (await headings.allTextContents()).map(label => label.trim());
+  const grades = ['初三'];
+  assert.deepEqual(labels.slice(0, grades.length), grades);
+  const years = labels.slice(grades.length);
+  assert.ok(years.every(label => /^\d{4} 年$/u.test(label)));
+  assert.deepEqual(years, [...new Set(years)].sort(), 'one heading per year, earliest first');
+  assert.equal(years[0], '2014 年');
+
+  const counts = new Map();
+  for (const [index, label] of labels.entries()) {
+    const list = headings.nth(index).locator('xpath=following-sibling::*[1]');
+    assert.equal(await list.evaluate(node => node.tagName), 'OL', label + ' has an ordered book list');
+    const items = list.locator(':scope > li');
+    const count = await items.count();
+    assert.ok(count > 0, label + ' contains books');
+    assert.equal(await list.locator(noteSelector).count(), count, label + ' links every book');
+    assert.ok(await list.evaluate(node => node.start === 1 && !node.reversed &&
+      [...node.children].every(li => !li.hasAttribute('value') && li.textContent.trimStart().startsWith('📖') &&
+        getComputedStyle(li).display === 'list-item' && getComputedStyle(li).listStyleType === 'decimal' &&
+        getComputedStyle(li, '::marker').content === 'normal')), label + ' uses visible native numbering from 1');
+    counts.set(label, count);
+  }
+  const booksIn = group => headings.nth(labels.indexOf(group)).locator('xpath=following-sibling::ol[1]/li');
+  assert.equal(await article.locator(noteSelector).filter({
+    hasText: /《(?:格林童话|安徒生童话|海的女儿|一千零一夜)》/u
+  }).count(), 0);
+  assert.equal(await booksIn('初三').filter({ hasText: '《先知》纪伯伦' }).count(), 1);
+  assert.equal(counts.get('2014 年'), 14);
+  assert.equal(counts.get('2015 年'), 6);
+  assert.equal(counts.get('2016 年'), 5);
+  const huozhe = booksIn('2014 年').filter({ hasText: '《活着》' });
+  assert.equal(await huozhe.locator('em').textContent(), '2014 年春季');
+  for (const [year, date, titles] of [
+    ['2014 年', '2014 年（高三下学期）', ['[茅]《一句顶一万句》刘震云', '[茅]《平凡的世界》路遥', '《送你一颗子弹》刘瑜']],
+    ['2015 年', '约 2015 年（大一）', ['《孩子你慢慢来》龙应台', '《此间的少年》江南']],
+    ['2015 年', '2015 年冬季', ['《瓦尔登湖》亨利·戴维·梭罗', '《皮囊》蔡崇达', '《沉默的大多数》王小波', '《解忧杂货店》东野圭吾']],
+    ['2016 年', '2016 年 5 月末初读（大二下学期）', ['《精进》采铜']],
+    ['2016 年', '2016 年（大二下学期）', ['《目送》龙应台', '《亲爱的安德烈》龙应台、安德烈']]
+  ]) {
+    const entries = booksIn(year).filter({ hasText: date });
+    assert.deepEqual(await entries.locator('em').allTextContents(), titles.map(() => date));
+    const labels = await entries.locator('a').allTextContents();
+    assert.deepEqual(labels.map(label => label.replace(/^📖|【.*】$/gu, '')), titles);
+  }
+  for (const [group, author, expectedDates] of [
+    ['2014 年', '余华', [...Array(3).fill('2014 年春季'), ...Array(2).fill('约 2014 年春季')]],
+    ['2020 年', '三毛', ['2020 年 12 月左右', '约 2020 年底至 2021 年初']],
+    ['2021 年', '张爱玲', ['2021 年 12 月 4 日左右', ...Array(2).fill('约 2021 年 12 月至 2022 年 4 月间')]]
+  ]) {
+    const byAuthor = booksIn(group).filter({ hasText: author });
+    assert.deepEqual(await byAuthor.locator('em').allTextContents(), expectedDates, author);
+  }
+  assert.equal(counts.get('2024 年'), 8);
+  const luXun = booksIn('2024 年').filter({ hasText: '鲁迅' });
+  assert.deepEqual(await luXun.locator('em').allTextContents(), Array(6).fill('约 2024 年 2 月下旬'));
+  const dated = years.reduce((sum, year) => sum + counts.get(year), 0);
+  const summary = await article.innerText();
+  assert.doesNotMatch(summary, /阅读年份待核/u);
+  for (const grade of grades) assert.ok(summary.includes(`${counts.get(grade)} 本在${grade}读过`));
+  assert.ok(summary.includes(`${dated} 本按阅读年份排列`));
+  const links = article.locator(noteSelector);
+  const awards = (await links.allTextContents()).filter(text => text.startsWith('📖['));
+  assert.deepEqual(awards.map(text => text.split('【')[0]), [
+    '📖[茅][诺]《蛙》莫言', '📖[茅]《推拿》毕飞宇', '📖[茅]《芙蓉镇》古华',
+    '📖[茅]《一句顶一万句》刘震云', '📖[茅]《平凡的世界》路遥', '📖[茅]《少年天子》凌力'
+  ]);
+  const destinations = await links.evaluateAll(nodes => nodes.map(node => node.hash));
+  const schoolBooksCount = grades.reduce((sum, grade) => sum + counts.get(grade), 0);
+  assert.equal(destinations.length, schoolBooksCount + dated);
+  assert.ok(summary.includes(`收录 ${destinations.length} 篇`));
+  const totalWan = (await links.allTextContents()).reduce((sum, text) => sum + Number(text.match(/【(\d+)万】/u)[1]), 0);
+  assert.ok(summary.includes(`${destinations.length} 本书按单本取整后，合计 ${totalWan} 万字`));
+  assert.equal(new Set(destinations).size, destinations.length, 'each note appears once');
+  assert.equal(await links.filter({ hasText: '《悟空传》' }).count(), 1);
+});
+
 async function screenshot(page, name) {
   if (!process.env.DOC_READ_TEST_SCREENSHOTS) return;
   await mkdir(process.env.DOC_READ_TEST_SCREENSHOTS, { recursive: true });
@@ -113,7 +200,7 @@ test('article reading statistics follow dates, support undated pages and exclude
   assert.ok(rects.every(rect => rect.left >= 0 && rect.right <= 320), 'statistics wrap within a narrow viewport');
   await screenshot(page, 'article-reading-statistics-mobile');
 
-  for (const route of ['docs/library', 'docs/years/2026', 'docs/think/update', 'docs/latest']) {
+  for (const route of ['docs/library', 'docs/years/2026', 'docs/pending-archive', 'docs/think/update', 'docs/latest']) {
     await page.goto(origin + '/#/' + route);
     await page.waitForFunction(path => window.DOC_READ_PAGE_SOURCE?.path === path + '.md', route);
     assert.equal(await page.locator('.article-reading-meta').count(), 0, route + ' is not an article');
@@ -381,7 +468,100 @@ test('search reuses successful chunks after failure and clears pending results',
   assert.equal(await page.locator('[data-search-results]').isVisible(), false);
 });
 
-test('mobile sidebar navigation stays in the same tab and fits viewport', async t => {
+// Exercise native pointer or keyboard activation and inspect the document the browser actually opened.
+async function openNoteInNewTab(page, link, key) {
+  const sourceUrl = page.url();
+  const expected = await link.evaluate(a => new URL(a.href).hash);
+  const notePath = decodeURIComponent(expected.split('?')[0]).replace(/^#\//, '').replace(/\.md$/, '') + '.md';
+  const [note] = await Promise.all([
+    page.context().waitForEvent('page', { timeout: 6000 }),
+    key ? link.press(key) : link.click()
+  ]);
+  await note.waitForFunction(path => window.DOC_READ_PAGE_SOURCE?.path === path &&
+    document.body.classList.contains('reading-note-page'), notePath);
+  assert.equal(decodeURIComponent(new URL(note.url()).hash), decodeURIComponent(expected));
+  assert.equal(page.url(), sourceUrl, 'the original page stays on the list or search route');
+  assert.equal(page.context().pages().length, 2, 'one activation opens exactly one note');
+  return note;
+}
+
+test('annual reading lists and retrospective entries open notes in new tabs; sections and years stay in place', async t => {
+  const page = await pageFor(t);
+  await page.goto(origin + '/#/docs/years/2026');
+  await page.waitForFunction(() => window.DOC_READ_PAGE_SOURCE?.path === 'docs/years/2026.md');
+  const regular = page.locator('.markdown-section li a[href*="/docs/read/"]').filter({ hasText: '《李白传》' }).first();
+  await (await openNoteInNewTab(page, regular)).close();
+  await page.goto(origin + '/#/docs/pending-archive');
+  await page.waitForFunction(() => window.DOC_READ_PAGE_SOURCE?.path === 'docs/pending-archive.md');
+  const historical = page.locator('.markdown-section li a[href*="/docs/read/"]').filter({ hasText: '《活着》' }).first();
+  const note = await openNoteInNewTab(page, historical);
+  const chapter = note.locator('.markdown-section h2 > a.anchor[href*="id="]').filter({ hasText: '书籍信息' }).first();
+  const headingId = await chapter.evaluate(a => a.closest('h2').id);
+  await chapter.click();
+  await note.waitForFunction(id => new URLSearchParams(location.hash.split('?')[1]).get('id') === id, headingId);
+  assert.equal(page.context().pages().length, 2, 'a heading on the open note creates no third tab');
+  await note.close();
+
+  const previousYear = page.locator('.sidebar a[href="#/docs/years/2025"]').first();
+  await previousYear.click();
+  await page.waitForFunction(() => window.DOC_READ_PAGE_SOURCE?.path === 'docs/years/2025.md');
+  assert.equal(page.context().pages().length, 1, 'ordinary annual navigation uses the list tab');
+
+  const category = page.locator('.sidebar').getByRole('link', { name: '中国文学', exact: true });
+  await category.click();
+  await page.waitForFunction(() => window.DOC_READ_PAGE_SOURCE?.path === 'docs/library.md' &&
+    new URLSearchParams(location.hash.split('?')[1]).get('id') === '中国文学');
+  assert.equal(page.context().pages().length, 1, 'category navigation uses the original tab');
+});
+
+test('a note found in asynchronously loaded search text opens in a new tab and retains its highlight', async t => {
+  const page = await pageFor(t);
+  const word = '葫芦垡'; // Body text in 《向土地下跪》, not its title.
+  await enter(page);
+  let releaseChunks;
+  const gate = new Promise(resolve => { releaseChunks = resolve; });
+  await page.route('**/assets/data/search-chunks/*.json*', async route => {
+    await gate;
+    await route.continue();
+  });
+  await input(page, word);
+  try {
+    await page.locator('[data-search-results][aria-busy="true"]').waitFor();
+    assert.equal(await page.locator('.matching-post').filter({ hasText: '《向土地下跪》' }).count(), 0);
+  } finally { releaseChunks(); }
+  const result = page.locator('[data-search-results][aria-busy="false"] .matching-post')
+    .filter({ has: page.getByRole('heading', { name: /《向土地下跪》/ }) }).first();
+  await result.waitFor();
+  const note = await openNoteInNewTab(page, result);
+  await note.locator('.markdown-section mark.search-keyword').filter({ hasText: word }).first().waitFor();
+  assert.equal(await page.locator('#doc-read-search-input').inputValue(), word);
+});
+
+test('pressing Enter on a result for the open note preserves the original reading position', async t => {
+  const page = await pageFor(t);
+  const word = '葫芦垡';
+  await page.goto(origin + '/#/docs/read/' + encodeURIComponent('王梓夫《向土地下跪》') + '?search=' + encodeURIComponent(word));
+  const firstMatch = page.locator('.markdown-section mark.search-keyword-current');
+  await firstMatch.waitFor();
+  // The reader has moved past the original hit before using the header search again.
+  const bottomButton = page.getByRole('button', { name: '去底部', exact: true });
+  await bottomButton.click();
+  await page.waitForFunction(() => Math.abs(document.scrollingElement.scrollHeight - innerHeight - scrollY) <= 1);
+  const searchInput = page.locator('#doc-read-search-input');
+  await searchInput.focus();
+  const result = page.locator('[data-search-results][aria-busy="false"] .matching-post')
+    .filter({ has: page.getByRole('heading', { name: /《向土地下跪》/ }) }).first();
+  await result.waitFor();
+  await result.focus();
+  const sourceY = await page.evaluate(() => scrollY);
+  assert.ok(sourceY > 100, 'the reader is away from the first search match');
+  const note = await openNoteInNewTab(page, result, 'Enter');
+  await note.locator('.markdown-section mark.search-keyword-current').waitFor();
+  assert.ok(Math.abs(await page.evaluate(() => scrollY) - sourceY) < 2, 'the original note has not jumped back to the match');
+  assert.equal(await searchInput.inputValue(), word);
+});
+
+test('mobile sidebar stays in its tab and the selected library note opens in a new tab and fits the viewport', async t => {
   const page = await pageFor(t, { width: 390, height: 844 });
   await enter(page);
   assert.equal(await page.locator('.sidebar-toggle').evaluate(element => {
@@ -390,14 +570,13 @@ test('mobile sidebar navigation stays in the same tab and fits viewport', async 
   }), true, 'the menu button is above the mobile search bar and receives pointer events');
   await page.locator('.sidebar-toggle').click();
   await page.locator('.sidebar a[href*="docs/library"]').first().click();
-  await page.waitForFunction(() => location.hash.includes('docs/library') && document.querySelector('.markdown-section h1'));
-  const link = page.locator('.markdown-section a[href*="/docs/read/"]').first();
-  assert.notEqual(await link.getAttribute('target'), '_blank');
-  await link.click();
-  await page.waitForFunction(() => location.hash.includes('/docs/read/') && document.body.classList.contains('reading-note-page'));
-  assert.equal(page.context().pages().length, 1);
-  await screenshot(page, '手机阅读页');
-  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'no horizontal overflow');
+  await page.waitForFunction(() => window.DOC_READ_PAGE_SOURCE?.path === 'docs/library.md' &&
+    document.querySelector('.markdown-section h1')?.textContent.includes('全部书目'));
+  const link = page.locator('.markdown-section li a').filter({ hasText: '总览：《黄帝内经说什么》' }).first();
+  assert.equal(page.context().pages().length, 1, 'opening the library keeps the sidebar tab');
+  const note = await openNoteInNewTab(page, link);
+  await screenshot(note, '手机阅读页');
+  assert.ok(await note.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'no horizontal overflow');
 });
 
 test('Li Bai poem cards retain styling, fill available rows and wrap without site CSS', async t => {
@@ -832,6 +1011,29 @@ test('Li Bai poem grids follow their H2 fold state while WeChat copying retains 
   assert.equal(await page.locator('.libai-poem-card').evaluateAll(cards => cards.filter(card => card.getClientRects().length > 0).length), 55);
 });
 
+test('WeChat keeps fairy-tale names purple within dark chapter and introduction headings', async t => {
+  const page = await pageFor(t);
+  await page.goto(origin + '/#/docs/read/' + encodeURIComponent('青柳碧人《小红帽在旅行中遇见了……》'));
+  await page.waitForFunction(() => window.DocReadArticleCopy && document.querySelector('.markdown-section h4 .fairy-tale-title'));
+  const result = await page.evaluate(() => {
+    const source = document.querySelector('.markdown-section');
+    const name = source.querySelector('h3 .fairy-tale-title');
+    const html = window.DocReadArticleCopy.buildWechatPayload(source).html;
+    const copy = new DOMParser().parseFromString(html, 'text/html');
+    const runs = Array.from(copy.querySelectorAll('h3 span, h4 span'))
+      .filter(span => !span.children.length && span.textContent.includes(name.textContent))
+      .map(span => [span.closest('h3, h4').tagName, span.style.color]);
+    const surrounding = Array.from(copy.querySelectorAll('h3, h4'))
+      .filter(heading => heading.textContent.includes(name.textContent))
+      .flatMap(heading => Array.from(heading.querySelectorAll('span')))
+      .filter(span => !span.children.length && !span.textContent.includes(name.textContent))
+      .map(span => span.style.color);
+    return { runs, surrounding, accent: getComputedStyle(name).color };
+  });
+  assert.deepEqual(result.runs, [['H3', result.accent], ['H4', result.accent]]);
+  assert.deepEqual(result.surrounding, ['rgb(52, 73, 94)', 'rgb(52, 73, 94)']);
+});
+
 test('Idiot WeChat button preserves all heading colors and serif body after paste cleanup', async t => {
   const page = await pageFor(t);
   await page.addInitScript(() => {
@@ -929,10 +1131,14 @@ test('Idiot WeChat button preserves all heading colors and serif body after past
 });
 
 test('nested H3/H4 folds preserve child state and export complete articles without controls', async t => {
+  const markdown = await readFile(new URL('../docs/read/蒙曼《唐玄宗》.md', import.meta.url), 'utf8');
+  const chapterCount = Array.from(markdown.matchAll(/^#### [^\n]+/gm)).length;
+  const pointNumbers = Array.from(markdown.matchAll(/^([①-⑳])/gm), match => match[1]);
+  assert.ok(chapterCount > 1 && pointNumbers.length > chapterCount, 'the source exercises multiple chapters and points');
   const page = await pageFor(t, { width: 375, height: 844 });
   await page.goto(origin + '/#/docs/read/' + encodeURIComponent('蒙曼《唐玄宗》'));
-  await page.waitForFunction(() => window.DocReadArticleCopy &&
-    document.querySelectorAll('.markdown-section > h4 .section-fold-toggle').length === 41);
+  await page.waitForFunction(count => window.DocReadArticleCopy &&
+    document.querySelectorAll('.markdown-section > h4 .section-fold-toggle').length === count, chapterCount);
   const part = page.locator('.markdown-section > h3').filter({ hasText: '第一部分' });
   const chapter = page.locator('.markdown-section > h4').first();
   const chapterButton = chapter.locator('.section-fold-toggle');
@@ -1013,8 +1219,9 @@ test('nested H3/H4 folds preserve child state and export complete articles witho
     return { expectedChapters, expectedPoints, wechat, zhihu, unchanged: before === article.outerHTML };
   });
   assert.equal(copied.unchanged, true, 'both exports leave the nested fold states untouched');
-  assert.equal(copied.expectedChapters.length, 41);
-  assert.equal(copied.expectedPoints.length, 130, 'includes chapter points plus the foreword and timeline');
+  assert.equal(copied.expectedChapters.length, chapterCount);
+  assert.deepEqual(copied.expectedPoints.map(text => text[0]), pointNumbers,
+    'all source points are rendered in order, including the foreword and timeline');
   for (const [platform, payload] of Object.entries({ wechat: copied.wechat, zhihu: copied.zhihu })) {
     assert.doesNotMatch(payload.html, /<button|section-fold|data-fold-key|aria-expanded|aria-label|\shidden(?:[=>\s]|$)/,
       platform + ' contains no fold control or hidden-state markup');
@@ -1208,7 +1415,7 @@ test('Zhihu export compacts images and groups excerpts without losing content', 
   assert.doesNotMatch(result.payload.text, /date: 2026-09-10/);
   assert.match(result.wechatText, /date: 2026-09-10/);
   assert.equal(result.renderedUnchanged, true);
-  assert.equal(result.renderedTitle, '赫尔曼·黑塞《德米安》思维导图、人物关系图、每章情节解析');
+  assert.equal(result.renderedTitle, '[诺]赫尔曼·黑塞《德米安》思维导图、人物关系图、每章情节解析');
   assert.equal(result.renderedTitleTooltip, null);
   assert.doesNotMatch(result.rendered.text, /date: 2026-09-10|如果不再做别人眼中的好孩子，你会成为谁？/);
   assert.match(result.payload.text, /确实不错，不过我还是看的云里雾里的，哲学精神还不够。/);
@@ -1251,6 +1458,18 @@ test('Zhihu export compacts images and groups excerpts without losing content', 
 });
 
 test('World History WeChat copy aligns each episode note number', async t => {
+  const markdown = await readFile(new URL('../docs/read-history/《世界通史》纪录片学习笔记.md', import.meta.url), 'utf8');
+  const episodeIds = [96, 97];
+  const sourceEpisodes = markdown.split(/^### /m);
+  const expectedNumbers = episodeIds.map(id => {
+    const source = sourceEpisodes.find(section => section.startsWith('第' + id + '集 '));
+    assert.ok(source, 'source contains episode ' + id);
+    const notes = source.split('<strong>本集笔记：</strong>')[1]?.split(/\n<strong>/, 1)[0];
+    assert.ok(notes, 'source contains the note block for episode ' + id);
+    const numbers = Array.from(notes.matchAll(/^<span>([①-⑳])/gm), match => match[1]);
+    assert.ok(numbers.length >= 2, 'episode ' + id + ' has multiple numbers to align');
+    return numbers;
+  });
   const page = await pageFor(t, { width: 375, height: 800 });
   await page.addInitScript(() => {
     Object.defineProperty(navigator, 'clipboard', { value: { write: async ([item]) => {
@@ -1262,7 +1481,7 @@ test('World History WeChat copy aligns each episode note number', async t => {
   await page.waitForFunction(() => window.copiedHistory);
   const preview = await pageFor(t, { width: 375, height: 800 });
   await preview.setContent(await page.evaluate(() => window.copiedHistory));
-  const episodes = await preview.evaluate(() => [96, 97].map(episode => {
+  const episodes = await preview.evaluate(ids => ids.map(episode => {
     const heading = Array.from(document.querySelectorAll('h3')).find(element => element.textContent.startsWith('第' + episode + '集'));
     const rows = Array.from(heading.nextElementSibling.nextElementSibling.querySelectorAll(':scope > p'));
     return rows.map(row => {
@@ -1272,9 +1491,42 @@ test('World History WeChat copy aligns each episode note number', async t => {
       range.setEnd(text, 1);
       return { number: range.toString(), left: range.getBoundingClientRect().left };
     });
-  }));
-  for (const rows of episodes) {
-    assert.deepEqual(rows.map(row => row.number), ['①', '②', '③', '④']);
+  }), episodeIds);
+  for (const [i, rows] of episodes.entries()) {
+    assert.deepEqual(rows.map(row => row.number), expectedNumbers[i], 'all source numbers for episode ' + episodeIds[i]);
     assert.ok(rows.every(row => row.left === rows[0].left));
   }
+});
+
+test('the WeChat article opens under Other and exports its full text and pictures', async t => {
+  const page = await pageFor(t);
+  await page.goto(origin + '/#/docs/latest');
+  const nav = page.locator('.app-nav');
+  const other = nav.getByText('其他', { exact: true });
+  await other.hover();
+  await nav.getByText('微信公众号文章', { exact: true }).hover();
+  await nav.getByText('OpenAI 发布 GPT6.3 毁灭你与你何干', { exact: true }).click();
+  await page.locator('.article-title-row .title-copy-button').waitFor();
+  await page.locator('.history-reading-stats').waitFor();
+  await page.locator('#wechat-copy').waitFor();
+  assert.equal(await page.locator('.article-tool:visible').count(), 1);
+  const title = 'OpenAI发布GPT-6.3 Astra：毁灭你，与你何干？';
+  assert.equal(await page.locator('.title-copy-button').getAttribute('data-full-title'), title);
+  const payload = await page.evaluate(() => window.DocReadArticleCopy.buildWechatPayload(document.querySelector('.markdown-section')));
+  const markdown = await readFile(new URL('../docs/wechat/openai-gpt-6-3-astra.md', import.meta.url), 'utf8');
+  const paragraphs = markdown.split('\n---\n', 1)[0].trim().split(/\n{2,}/);
+  const ending = paragraphs.at(-1).replace(/\*\*/g, '');
+  const captions = Array.from(markdown.matchAll(/^!\[([^\]]+)\]\(/gm), match => match[1]);
+  assert.ok(ending.length > 0 && payload.text.includes(ending));
+  assert.ok(captions.length >= 3);
+  for (const caption of captions) assert.equal(payload.text.split(caption).length, 2, caption);
+  assert.ok(await page.locator('body').evaluate(el => el.classList.contains('reading-note-page')));
+  assert.equal((payload.html.match(/<img\b/g) || []).length, captions.length);
+  assert.ok(!payload.html.includes('127.0.0.1'));
+  await other.hover();
+  await nav.getByText('书单', { exact: true }).hover();
+  await nav.getByText('许飞的书单', { exact: true }).click();
+  await page.locator('.article-title-row h1', { hasText: '许飞的书单' }).waitFor();
+  await page.locator('#zhihu-copy').waitFor();
+  assert.ok(decodeURI(page.url()).includes('/docs/booklists/许飞的书单'));
 });

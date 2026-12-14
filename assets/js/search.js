@@ -267,7 +267,7 @@
       }
       if (event.target.closest('[data-search-retry]')) { queryVersion += 1; runSearch(); return; }
       var matchedLink = event.target.closest('.matching-post');
-      if (!matchedLink) return;
+      if (!matchedLink || matchedLink.target === '_blank') return;
       var href = matchedLink.getAttribute('href');
       closeResults();
       if (!event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {

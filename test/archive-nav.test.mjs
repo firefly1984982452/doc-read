@@ -192,6 +192,8 @@ test('dropdowns rebind after Docsify replaces the navbar after the rendered even
   assertDropdown(env.nav, '若华');
   assertDropdown(env.nav, '年度归档');
   assertDropdown(env.nav, '全部书目');
+  assert.deepEqual(env.nav.querySelector('.archive-year-menu').querySelectorAll('a').map(link => link.textContent),
+    ['待发布', '2026', '2025']);
   const oldTrigger = trigger(env.nav, '若华');
 
   env.window.location.hash = '#/docs/other/' + encodeURIComponent('若华日记') + '?id=某篇';
@@ -223,6 +225,37 @@ test('static dropdowns remain usable when annual archive data fails', async t =>
   assertDropdown(env.nav, '若华');
   assertDropdown(env.nav, '全部书目');
   assert.equal(env.observerCalls, 1);
+});
+
+test('other groups booklists and WeChat articles without navigating to Docsify placeholder links', async t => {
+  const env = environment(t);
+  await flush();
+  const root = trigger(env.nav, '其他');
+  const entries = [
+    ['书单', '许飞的书单', '/docs/booklists/许飞的书单.md'],
+    ['微信公众号文章', 'OpenAI 发布 GPT6.3 毁灭你与你何干', '/docs/wechat/openai-gpt-6-3-astra.md']
+  ];
+  for (const [group, title, path] of entries) {
+    const category = trigger(env.nav, group);
+    const leaf = trigger(env.nav, title);
+    assert.equal(root.getAttribute('aria-controls'), category.parentElement.parentElement.id);
+    assert.equal(category.getAttribute('aria-controls'), leaf.parentElement.parentElement.id);
+    assert.equal(leaf.getAttribute('href'), '#' + path);
+    for (const parent of [root, category]) {
+      parent.setAttribute('href', '#/docs/latest?id');
+      assert.equal(click(parent).defaultPrevented, true);
+      assert.equal(parent.getAttribute('aria-expanded'), 'true');
+    }
+    assert.equal(click(leaf).defaultPrevented, false);
+    assert.equal(root.getAttribute('aria-expanded'), 'false');
+    assert.equal(category.getAttribute('aria-expanded'), 'false');
+    env.window.location.hash = '#' + encodeURI(path.slice(0, -3)) + '?id=section';
+    env.document.dispatchEvent(new Event('doc-read:rendered'));
+    assert.equal(leaf.getAttribute('aria-current'), 'page');
+    assert.equal(category.classList.contains('active'), true);
+    assert.equal(root.classList.contains('active'), true);
+  }
+  assert.equal(trigger(env.nav, '书单').classList.contains('active'), false);
 });
 
 test('library categories retain their nested destinations and bind hover at both levels', async t => {
@@ -323,11 +356,22 @@ test('arrow keys enter a nested submenu and return to its parent without closing
 test('Ruohua and annual archive touch navigation still toggles and follows leaf links', async t => {
   const env = environment(t, { touch: true });
   await flush();
-  for (const [label, leafLabel] of [['若华', '日记'], ['年度归档', '2026']]) {
+  for (const [label, leafLabel] of [['若华', '日记'], ['年度归档', '待发布'], ['年度归档', '2026']]) {
     const parent = trigger(env.nav, label);
     assert.equal(click(parent).defaultPrevented, true);
     assert.equal(parent.getAttribute('aria-expanded'), 'true');
     assert.equal(click(trigger(env.nav, leafLabel)).defaultPrevented, false);
     assert.equal(parent.getAttribute('aria-expanded'), 'false');
   }
+});
+
+test('the pending archive entry and trigger reflect its active route', async t => {
+  const env = environment(t);
+  env.window.location.hash = '#/docs/pending-archive.md?id=往年读物';
+  await flush();
+  const pending = trigger(env.nav, '待发布');
+  assert.equal(pending.getAttribute('href'), '#/docs/pending-archive');
+  assert.equal(pending.getAttribute('aria-current'), 'page');
+  assert.equal(trigger(env.nav, '年度归档').classList.contains('active'), true);
+  assert.equal(trigger(env.nav, '2026').getAttribute('aria-current'), null);
 });

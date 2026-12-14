@@ -5,9 +5,27 @@ import { addAnnualReadingEvidence, buildFanshuReadIds, noteReadingEvidence } fro
 test('reading notes distinguish completed, partial and planned books', () => {
   assert.deepEqual(noteReadingEvidence('- 阅读状态：读完\n- 阅读进度：20%'), { complete: true });
   assert.deepEqual(noteReadingEvidence('- 阅读状态：在读，已弃'), { complete: false });
+  assert.deepEqual(noteReadingEvidence('- 阅读状态：弃读\n- 阅读进度：100%'), { complete: false });
   assert.deepEqual(noteReadingEvidence('- 阅读进度：1/3'), { complete: false });
   assert.deepEqual(noteReadingEvidence('- 阅读日期：待补充'), { complete: false });
   assert.deepEqual(noteReadingEvidence('- 2023-12-15 ~ 2023-12-16：一阅2天'), { datedSession: true });
+});
+
+test('Fanshu keeps confirmed backfills and cannot infer completion from a book length alone for unconfirmed entries', () => {
+  const backfill = 'docs/read/林海音《城南旧事》';
+  const annualOnly = 'docs/read/冯至《杜甫传》';
+  const abandoned = 'docs/read/陀思妥耶夫斯基《白痴》';
+  const annual = new Map([[annualOnly, true], [abandoned, true]]);
+  const notes = new Map([
+    [backfill, noteReadingEvidence('- 阅读日期：2021 年 5 月读完（月总结）。')],
+    [annualOnly, noteReadingEvidence('- 阅读日期：2026-11-04 ~ 2026-11-10（7天）')],
+    [abandoned, noteReadingEvidence('- 阅读状态：弃读')]
+  ]);
+  const books = ['城南旧事', '杜甫传', '白痴'].map((title, bookId) => ({ title, bookId }));
+  assert.deepEqual(buildFanshuReadIds(books, notes, annual), ['0']);
+  notes.set(backfill, noteReadingEvidence('- 阅读状态：弃读'));
+  notes.set(annualOnly, noteReadingEvidence('- 阅读进度：100%'));
+  assert.deepEqual(buildFanshuReadIds(books, notes, annual), ['1']);
 });
 
 test('Fanshu marks completed works and verified split episodes without conflating unrelated works', () => {

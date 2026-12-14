@@ -155,7 +155,8 @@ a { color: var(--accent); }
   transform: translateY(-50%);
   z-index: 29;
 }
-.reading-tools[hidden] { display: none; }
+.reading-tools[hidden],
+.wechat-article-page .reading-tools .article-tool:not(.wechat-copy) { display: none; }
 .reading-tools::before {
   background: linear-gradient(180deg, transparent, var(--line) 16%, var(--line) 84%, transparent);
   content: "";
@@ -497,25 +498,25 @@ html[data-theme='dark'] .random-reading { --tool-icon: #c996ff; }
   outline: none;
 }
 
-/* Library categories open a third-level panel beside the main dropdown. */
-.app-nav .dropdown-nav-item > .library-nav-menu {
+/* Grouped menus open a third-level panel beside the main dropdown. */
+.app-nav .dropdown-nav-item > .grouped-nav-menu {
   min-width: 10rem;
   max-height: none;
   overflow: visible;
 }
-.app-nav .library-nav-menu > li { position: relative; }
-.app-nav .dropdown-nav-item > .library-nav-menu > li > a {
+.app-nav .grouped-nav-menu > li { position: relative; }
+.app-nav .dropdown-nav-item > .grouped-nav-menu > li > a {
   align-items: center;
   display: flex;
   justify-content: space-between;
   text-align: left;
 }
-.app-nav .library-nav-menu > .dropdown-nav-item > a::after,
-.app-nav .library-nav-menu > .dropdown-nav-item.is-open > a::after {
+.app-nav .grouped-nav-menu > .dropdown-nav-item > a::after,
+.app-nav .grouped-nav-menu > .dropdown-nav-item.is-open > a::after {
   margin: 0;
   transform: rotate(-45deg);
 }
-.app-nav .library-nav-menu .dropdown-nav-item > .library-category-menu {
+.app-nav .grouped-nav-menu .dropdown-nav-item > .category-nav-menu {
   left: calc(100% - 1px);
   right: auto;
   top: -.45rem;
@@ -523,22 +524,22 @@ html[data-theme='dark'] .random-reading { --tool-icon: #c996ff; }
   max-width: calc(100vw - 1.4rem);
   transform: translateX(-.3rem);
 }
-.app-nav .library-nav-menu .dropdown-nav-item.is-open > .library-category-menu {
+.app-nav .grouped-nav-menu .dropdown-nav-item.is-open > .category-nav-menu {
   transform: translateX(0);
 }
-.app-nav .library-nav-menu .dropdown-nav-item.opens-left > .library-category-menu {
+.app-nav .grouped-nav-menu .dropdown-nav-item.opens-left > .category-nav-menu {
   left: auto;
   right: calc(100% - 1px);
 }
-.app-nav .library-nav-menu .dropdown-nav-item.opens-left > a::after { transform: rotate(135deg); }
-.app-nav .library-category-menu a { white-space: nowrap; }
+.app-nav .grouped-nav-menu .dropdown-nav-item.opens-left > a::after { transform: rotate(135deg); }
+.app-nav .category-nav-menu a { white-space: nowrap; }
 
 @media (max-width: 768px) {
-  .app-nav .dropdown-nav-item > .library-nav-menu {
+  .app-nav .dropdown-nav-item > .grouped-nav-menu {
     max-height: calc(100vh - 5rem);
     overflow-y: auto;
   }
-  .app-nav .library-nav-menu .dropdown-nav-item > .library-category-menu {
+  .app-nav .grouped-nav-menu .dropdown-nav-item > .category-nav-menu {
     background: var(--accent-pale);
     border: 0;
     border-radius: 0;
@@ -552,10 +553,10 @@ html[data-theme='dark'] .random-reading { --tool-icon: #c996ff; }
     position: static;
     transform: none;
   }
-  .app-nav .library-nav-menu .dropdown-nav-item.is-open > .library-category-menu { display: block; }
-  .app-nav .library-nav-menu > .dropdown-nav-item > a::after { transform: rotate(45deg); }
-  .app-nav .library-nav-menu > .dropdown-nav-item.is-open > a::after { transform: rotate(225deg); }
-  .app-nav .library-category-menu a { white-space: normal; }
+  .app-nav .grouped-nav-menu .dropdown-nav-item.is-open > .category-nav-menu { display: block; }
+  .app-nav .grouped-nav-menu > .dropdown-nav-item > a::after { transform: rotate(45deg); }
+  .app-nav .grouped-nav-menu > .dropdown-nav-item.is-open > a::after { transform: rotate(225deg); }
+  .app-nav .category-nav-menu a { white-space: normal; }
 }
 
 .sidebar {
@@ -575,6 +576,7 @@ html[data-theme='dark'] .random-reading { --tool-icon: #c996ff; }
   display: none !important;
 }
 .sidebar-nav li a { color: var(--text); font-size: .9rem; line-height: 1.55; overflow-wrap: anywhere; }
+.sidebar-nav li a[href*="/docs/wechat/"] { white-space: normal; text-wrap: balance; }
 .sidebar-nav li.active > a { border-right: 0; color: var(--accent); font-weight: 650; }
 .sidebar-nav li > strong { color: var(--text-muted); font-size: .75rem; letter-spacing: .12em; }
 .sidebar-nav strong > a,
@@ -799,6 +801,13 @@ body:not(.close) .content { left: var(--sidebar-width); }
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* Keep the full essay title visible at phone widths. */
+.wechat-article-page .article-title-row .article-title,
+.wechat-article-page .article-title-row .article-title > .anchor {
+  white-space: normal;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
 .title-copy-button {
   background: color-mix(in srgb, var(--accent), transparent 93%);
   border: 1px solid color-mix(in srgb, var(--accent), transparent 70%);
@@ -910,6 +919,10 @@ body:not(.close) .content { left: var(--sidebar-width); }
 .reading-note-page .markdown-section h3 {
   margin: 10px auto;
 }
+.reading-note-page .markdown-section :is(h3, h4) .fairy-tale-title {
+  color: var(--accent);
+  font-weight: 800;
+}
 .markdown-section h3::after {
   background: var(--accent-soft);
   bottom: 0;
@@ -959,6 +972,17 @@ body:not(.close) .content { left: var(--sidebar-width); }
   outline-offset: 1px;
 }
 .markdown-section p, .markdown-section li { overflow-wrap: break-word; }
+/* Keep book titles together when an author's list wraps. */
+body[data-page="docs/library.md"] .markdown-section li:has(a + a) a[href^="#/docs/read/"] {
+  display: inline-block;
+  max-width: 100%;
+  vertical-align: top;
+}
+/* Match the paragraph gap in November's loose Markdown list. Docsify also
+   renders tight book lists without <p>. Leave calendar notes and menus alone. */
+body:is([data-page^="docs/years/"], [data-page="docs/pending-archive.md"]) .markdown-section > :is(ul, ol):has(a:is([href^="#/docs/read/"], [href^="#/docs/read-history/"])) > li + li {
+  margin-block-start: .6em;
+}
 .reading-note-page .markdown-section > p.reading-body-paragraph { text-indent: 2em; }
 /* Spreadsheet-derived note lines retain their formatting and gain visible outline levels. */
 .reading-note-page .markdown-section .history-outline-line {

@@ -21,16 +21,19 @@
     }).join('<span aria-hidden="true"> · </span>');
   }
 
-  function archiveMenu(years, currentYear) {
-    return years.slice().reverse().map(function (year) {
-      var active = String(year) === String(currentYear);
-      return '<li><a href="#/docs/years/' + year + '"' + (active ? ' class="active" aria-current="page"' : '') + '>' + year + '</a></li>';
+  function archiveMenu(years, route) {
+    function entry(label, target) {
+      var active = target === route ? ' class="active" aria-current="page"' : '';
+      return '<li><a href="' + target + '"' + active + '>' + label + '</a></li>';
+    }
+    return entry('待发布', '#/docs/pending-archive') + years.slice().reverse().map(function (year) {
+      return entry(year, '#/docs/years/' + year);
     }).join('');
   }
 
   function positionSubmenu(item) {
     var menu = item.querySelector(':scope > ul');
-    if (!menu || !menu.classList.contains('library-category-menu')) return;
+    if (!menu || !menu.classList.contains('category-nav-menu')) return;
     if (window.matchMedia('(max-width: 768px)').matches) {
       item.classList.remove('opens-left');
       return;
@@ -92,7 +95,9 @@
       if (!event.defaultPrevented && event.target.closest('.dropdown-nav-menu a')) setExpanded(item, false);
     });
     link.addEventListener('click', function (event) {
-      if (link.getAttribute('href') !== '#' && menuClass !== 'documentary-nav-menu' && !window.matchMedia('(hover: none), (max-width: 768px)').matches) return;
+      // Docsify converts a bare Markdown "#" into the current route plus "?id".
+      var toggleOnly = /(?:#|\?id)$/.test(link.getAttribute('href')) || menuClass === 'documentary-nav-menu';
+      if (!toggleOnly && !window.matchMedia('(hover: none), (max-width: 768px)').matches) return;
       event.preventDefault();
       event.stopPropagation();
       var expanded = item.dataset.dropdownTouchOpen !== 'true';
@@ -100,7 +105,7 @@
       setExpanded(item, expanded);
     });
     link.addEventListener('keydown', function (event) {
-      if (event.key !== 'ArrowDown' && !(event.key === 'ArrowRight' && menu.classList.contains('library-category-menu'))) return;
+      if (event.key !== 'ArrowDown' && !(event.key === 'ArrowRight' && menu.classList.contains('category-nav-menu'))) return;
       event.preventDefault();
       event.stopPropagation();
       setExpanded(item, true);
@@ -110,16 +115,14 @@
     return menu;
   }
 
-  function enhanceArchiveMenu(link, years, latest) {
+  function enhanceArchiveMenu(link, years, latest, route) {
     var menu = enhanceDropdown(link, 'archive-year-menu', '选择年度归档');
     if (!menu) return;
-    var routeMatch = window.location.hash.match(/^#\/docs\/years\/(\d{4})/);
-    var currentYear = routeMatch && routeMatch[1];
-    var menuSignature = years.join(',') + '|' + (currentYear || '');
-    link.classList.toggle('active', Boolean(currentYear));
+    var menuSignature = years.join(',') + '|' + route;
+    link.classList.toggle('active', route === '#/docs/pending-archive' || /^#\/docs\/years\/\d{4}$/.test(route));
     link.setAttribute('href', '#/docs/years/' + latest);
     if (menu.dataset.archiveMenuSignature !== menuSignature) {
-      menu.innerHTML = archiveMenu(years, currentYear);
+      menu.innerHTML = archiveMenu(years, route);
       menu.dataset.archiveMenuSignature = menuSignature;
     }
   }
@@ -130,7 +133,12 @@
     var route = window.location.hash.split('?')[0].replace(/\.md$/, '');
     try { route = decodeURIComponent(route); } catch (error) { /* Keep malformed routes inactive. */ }
     var active = false;
-    menu.querySelectorAll('a').forEach(function (entry) {
+    menu.querySelectorAll(':scope > li > a').forEach(function (entry) {
+      if (entry.parentElement.querySelector(':scope > ul')) {
+        enhancePageMenu(entry, 'category-nav-menu', '选择' + entry.textContent.trim());
+        active = active || entry.classList.contains('active');
+        return;
+      }
       var target = entry.getAttribute('href').replace(/\.md$/, '');
       try { target = decodeURIComponent(target); } catch (error) { /* Keep the original target. */ }
       var current = target === route;
@@ -143,12 +151,12 @@
   }
 
   function enhanceLibraryMenu(link) {
-    var menu = enhanceDropdown(link, 'library-nav-menu', '选择书目分类');
+    var menu = enhanceDropdown(link, 'grouped-nav-menu', '选择书目分类');
     if (!menu) return;
     Array.from(menu.children).forEach(function (item) {
       var trigger = item.querySelector(':scope > a');
       if (trigger && item.querySelector(':scope > ul')) {
-        enhanceDropdown(trigger, 'library-category-menu', trigger.textContent.trim() + '子分类');
+        enhanceDropdown(trigger, 'category-nav-menu', trigger.textContent.trim() + '子分类');
       }
     });
     var route = window.location.hash;
@@ -175,11 +183,12 @@
     document.querySelectorAll('.app-nav a').forEach(function (link) {
       if (link.textContent.trim() === '若华') enhancePageMenu(link, 'ruohua-nav-menu', '选择若华内容');
       if (link.textContent.trim() === '纪录片') enhancePageMenu(link, 'documentary-nav-menu', '选择纪录片');
-      if (link.textContent.trim() === '书单') enhancePageMenu(link, 'booklist-nav-menu', '选择书单');
+      if (link.textContent.trim() === '其他') enhancePageMenu(link, 'grouped-nav-menu', '选择其他内容');
       if (link.textContent.trim() === '全部书目') enhanceLibraryMenu(link);
     });
     loadYears().then(function (years) {
       if (!years.length) return;
+      var route = window.location.hash.split('?')[0].replace(/\.md$/, '');
       var first = years[0];
       var latest = years[years.length - 1];
       document.querySelectorAll('[data-archive-start]').forEach(function (element) { element.textContent = first; });
@@ -191,7 +200,7 @@
       });
 
       document.querySelectorAll('.app-nav a').forEach(function (link) {
-        if (link.textContent.trim() === '年度归档') enhanceArchiveMenu(link, years, latest);
+        if (link.textContent.trim() === '年度归档') enhanceArchiveMenu(link, years, latest, route);
       });
 
       document.querySelectorAll('.sidebar-nav strong').forEach(function (heading) {
@@ -203,9 +212,7 @@
           list = section && section.querySelector(':scope > ul');
         }
         if (!list) return;
-        list.innerHTML = years.slice().reverse().map(function (year) {
-          return '<li><a href="#/docs/years/' + year + '">' + year + '</a></li>';
-        }).join('');
+        list.innerHTML = archiveMenu(years, route);
       });
     }).catch(function () {
       document.querySelectorAll('.dynamic-year-list').forEach(function (element) {
@@ -225,7 +232,7 @@
     var focused = document.activeElement;
     var item;
     if (event.key === 'ArrowLeft') {
-      var submenu = focused && focused.closest('.library-category-menu');
+      var submenu = focused && focused.closest('.category-nav-menu');
       if (!submenu) return;
       item = submenu.parentElement;
     } else if (event.key === 'Escape') {

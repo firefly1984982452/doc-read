@@ -22,6 +22,49 @@
     window.scrollTo({ top: page.scrollHeight, left: 0, behavior: reducedMotion ? 'instant' : 'smooth' });
   });
 
+  // Use native link targets so mouse, keyboard, and the context menu agree.
+  var bookLinks = new WeakSet();
+  function routePath(hash) {
+    var path = hash.split('?')[0].replace(/\.md$/, '');
+    try { return decodeURIComponent(path); } catch (error) { return path; }
+  }
+
+  function updateLink(link) {
+    if (!(link instanceof HTMLAnchorElement)) return;
+    var local = link.origin === window.location.origin && link.pathname === window.location.pathname;
+    var route = local ? routePath(link.hash) : '';
+    var book = /^#\/docs\/(?:read|read-history)\/.+/.test(route);
+    var section = book && route === routePath(window.location.hash) &&
+      new URLSearchParams(link.hash.split('?')[1] || '').has('id');
+    var openBook = book && !section && !link.matches('.anchor, [download], [aria-haspopup="true"]');
+    if (openBook) bookLinks.add(link);
+    else if (bookLinks.delete(link)) link.removeAttribute('target');
+    var externalArticleLink = link.origin !== window.location.origin && /^https?:$/.test(link.protocol) &&
+      link.closest('.markdown-section') && !link.closest('.anchor, .docsify-pagination-container, .pagination-item');
+    if (openBook || externalArticleLink) {
+      if (link.target !== '_blank') link.target = '_blank';
+      if (!link.relList.contains('noopener')) link.relList.add('noopener');
+      if (!link.relList.contains('noreferrer')) link.relList.add('noreferrer');
+    }
+  }
+
+  function updateLinks(root) {
+    if (root.nodeType !== 1 || !root.isConnected) return;
+    if (root.matches('a[href]')) updateLink(root);
+    else root.querySelectorAll('a[href]').forEach(updateLink);
+  }
+
+  // Search, recent readings and Docsify's sidebar can render after the Markdown.
+  new MutationObserver(function (records) {
+    records.forEach(function (record) {
+      if (record.type === 'attributes') {
+        if (record.target.matches('a')) updateLink(record.target);
+      } else record.addedNodes.forEach(updateLinks);
+    });
+  }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['href'] });
+  document.addEventListener('doc-read:rendered', function () { updateLinks(document.body); });
+  updateLinks(document.body);
+
   function closeCoverAndShowRoute(route) {
     var cover = document.querySelector('.cover');
     if (cover) {

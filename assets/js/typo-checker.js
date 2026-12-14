@@ -335,7 +335,8 @@
 
   function updateVisibility() {
     var isReadingNote = Boolean(currentMarkdownPath());
-    tools.hidden = !isReadingNote;
+    // WeChat essays share the toolbar but only offer the copy action.
+    if (!/^#\/docs\/wechat\//.test(window.location.hash)) tools.hidden = !isReadingNote;
     if (!isReadingNote && dialog.open) dialog.close();
   }
 

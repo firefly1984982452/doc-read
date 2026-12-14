@@ -44,11 +44,15 @@
     return '#' + path.replace(/\.md$/, '');
   }
 
+  function displayTitle(record) {
+    return (record.awardPrefix || '') + record.title;
+  }
+
   function recordMarkup(record, options) {
     var route = readingRoute(record.path);
     var author = record.author ? '<span> · ' + escapeHtml(record.author) + '</span>' : '';
     var date = options.showDate ? '<small>' + record.year + ' 年 ' + record.month + ' 月</small>' : '';
-    return '<li><strong><a href="' + escapeHtml(route) + '">' + escapeHtml(record.title) + '</a></strong>' +
+    return '<li><strong><a href="' + escapeHtml(route) + '">' + escapeHtml(displayTitle(record)) + '</a></strong>' +
       author + date + '<a class="reading-note-link" href="' + escapeHtml(route) + '">阅读笔记 →</a></li>';
   }
 
@@ -136,7 +140,7 @@
         '<button type="button" data-reading-year="all" aria-pressed="' + (state.year === 'all') + '">全部</button>', yearButtons,
       '</div>',
       '<div class="reading-metrics">',
-        '<div><div class="reading-metric-value"><span data-metric="entries">0</span><em>本</em></div><small>年度清单阅读记录</small></div>',
+        '<div><div class="reading-metric-value"><span data-metric="entries">0</span><em>本</em></div><small data-entry-caption>年度清单阅读记录</small></div>',
         '<div><div class="reading-metric-value"><span data-metric="words">—</span><em>万</em></div><small>已记录阅读字数</small></div>',
         '<div><div class="reading-metric-value"><span data-metric="daily">—</span><em>万字</em></div><small>平均每天阅读</small></div>',
         '<div><div class="reading-metric-value"><span data-metric="active">0</span><em>月</em></div><small>有阅读记录的月份</small></div>',
@@ -276,7 +280,7 @@
       return;
     }
     var selected = groups.get(state.preference) || [];
-    var uniqueTitles = Array.from(new Set(selected.map(function (record) { return record.title; })));
+    var uniqueTitles = Array.from(new Set(selected.map(displayTitle)));
     var visibleTitles = uniqueTitles.slice(0, 16);
     detail.innerHTML = '<strong>' + escapeHtml(state.preference) + '</strong><span>' + visibleTitles.map(function (title) {
       return '<em>' + escapeHtml(title) + '</em>';
@@ -286,6 +290,9 @@
   function update(root, data) {
     var rows = selectedRows(data);
     var entries = rows.reduce(function (sum, item) { return sum + item.entries; }, 0);
+    var backfillCount = rows.reduce(function (sum, item) { return sum + (item.backfills || []).length; }, 0);
+    root.querySelector('[data-entry-caption]').textContent = '年度清单阅读记录' +
+      (backfillCount ? '，另有 ' + formatNumber(backfillCount) + ' 本往年阅读补记' : '');
     var knownWords = rows.filter(function (item) { return typeof item.wordWan === 'number'; });
     var words = knownWords.length ? knownWords.reduce(function (sum, item) { return sum + item.wordWan; }, 0) : null;
     var today = new Date();
@@ -314,6 +321,7 @@
     root.querySelector('[data-reading-insight]').textContent = state.year === 'all'
       ? '从现有记录看，' + peak + ' 月是最常集中阅读的月份；字数统计自 ' + (firstWordYear ? firstWordYear.year : '有记录的年份') + ' 年开始有完整记录。'
       : state.year + ' 年共留下 ' + entries + ' 本阅读记录，活跃于 ' + activeMonths + ' 个月，阅读最集中在 ' + peak + ' 月。';
+    if (!activeMonths) root.querySelector('[data-reading-insight]').textContent = '所选年份没有按月份记录的阅读。';
     renderBars(root, data);
     renderHeatmap(root, months);
     root.querySelector('[data-preference-caption]').textContent = state.year === 'all' ? '全部年份累计' : state.year + ' 年';

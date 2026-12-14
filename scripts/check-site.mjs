@@ -1,8 +1,9 @@
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildBookMetadata, noteMetadata, parseLibraryPreferences, parseYear } from './lib/reading-data.mjs';
+import { attachPendingBackfills, buildBookMetadata, noteMetadata, parseLibraryPreferences, parseYear } from './lib/reading-data.mjs';
 import { typoRules } from './lib/typo-rules.mjs';
+import { optionalSectionIssues } from './lib/optional-sections.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ignoredDirectories = new Set(['.git', 'node_modules', 'reports']);
@@ -50,11 +51,20 @@ const readingFiles = textFiles.filter((file) => {
 for (const file of readingFiles) {
   const relative = path.relative(root, file).split(path.sep).join('/');
   const contents = await fs.readFile(file, 'utf8');
+  for (const issue of optionalSectionIssues(contents)) errors.push(relative + ' ' + issue);
   const h1Count = contents.split('\n').filter((line) => /^#\s+/.test(line)).length;
+  for (const match of contents.matchAll(/^[ \t]*[-*+][ \t]+阅读状态[ \t]*[：:]([^\r\n]*)/gm)) {
+    if (match[1].trim() !== '弃读') errors.push(`${relative} 仅明确弃读时保留“阅读状态：弃读”，其他情况请删除整行`);
+  }
+  if (/^[ \t]*[-*+][ \t]+字数[ \t]*[：:][^\r\n]*[（(]/m.test(contents)) {
+    errors.push(`${relative} 字数栏只保留数值和单位，删除括号说明及来源链接`);
+  }
   if (h1Count === 0) errors.push(`${relative} must contain a level-one heading`);
   if (h1Count > 1) warnings.push(`${relative} contains ${h1Count} level-one headings; keep the legacy structure unless intentionally reorganizing it`);
   if (!/^date:[ \t]*(?:\d{4}-\d{2}(?:-\d{2})?(?:[ \t]+\d{2}:\d{2}:\d{2})?|unknown)[ \t]*$/mi.test(contents)) warnings.push(`${relative} has no standard date metadata`);
-  if (/^date:[ \t]*unknown[ \t]*$/mi.test(contents) && !contents.includes('<!-- 日期依据：')) errors.push(`${relative} must explain its unknown date`);
+  if (/<!--\s*(?:\d{4}-\d{2}-\d{2}\s+)?(?:版本与字数依据|书目与字数核对|字数核对|字数依据|已读字数依据|版本依据|日期依据|日期与状态依据|阅读时间依据|书摘来源|note-expansion:episode-)/.test(contents)) {
+    errors.push(`${relative} 请移除笔记中的核对说明，保留统计和定位标记`);
+  }
 }
 
 const libraryMarkdown = await fs.readFile(path.join(root, 'docs/library.md'), 'utf8');
@@ -66,8 +76,8 @@ for (const file of allFiles.filter((item) => /^\d{4}\.md$/.test(path.basename(it
   try {
     const parsed = parseYear(await fs.readFile(file, 'utf8'), year, libraryPreferences);
     parsedYears.push(parsed);
-    if (!parsed.records.length) errors.push(`${relative} contains no readable book records`);
-    if (typeof parsed.wordWan !== 'number') errors.push(`${relative} has no readable annual word total`);
+    if (!parsed.records.length && !parsed.backfills?.length) errors.push(`${relative} contains no readable book records`);
+    if (parsed.records.length && typeof parsed.wordWan !== 'number') errors.push(`${relative} has no readable annual word total`);
     if (typeof parsed.calculatedWordWan === 'number' && parsed.wordWan !== parsed.calculatedWordWan) {
       errors.push(`${relative} declares ${parsed.wordWan}万字 but monthly data totals ${parsed.calculatedWordWan}万字`);
     }
@@ -104,7 +114,7 @@ if (!indexHtml.includes('data-tooltip="复制到公众号"') || !indexHtml.inclu
   errors.push('article tools must expose visible hover and keyboard-focus labels');
 }
 if (!indexHtml.includes('assets/data/typo-rules.js')) errors.push('index.html must preload typo rules for file and Docsify compatibility');
-if (!/- \[年度归档\]\([^\n]+\)\n\s{2,}- \[正在读取年份/.test(navbarMarkdown)) {
+if (!/- \[年度归档\]\([^\n]+\)\n\s{2,}- \[待发布\]\(\/docs\/pending-archive\.md\)\n\s{2,}- \[正在读取年份/.test(navbarMarkdown)) {
   errors.push('_navbar.md must provide a nested annual archive menu fallback');
 }
 if (!archiveNavSource.includes('archive-year-menu') || !archiveNavSource.includes("assets/data/reading-years.json")) {
@@ -155,6 +165,8 @@ try {
     libraryPreferences
   )));
   parsedYears.sort((a, b) => a.year - b.year);
+  const pendingArchive = await fs.readFile(path.join(root, 'docs/pending-archive.md'), 'utf8');
+  attachPendingBackfills(parsedYears, pendingArchive, libraryPreferences);
   const expectedBooks = buildBookMetadata(expectedNotes, parsedYears);
   if (JSON.stringify(generatedReadingData.years) !== JSON.stringify(parsedYears)) {
     errors.push('assets/data/reading-data.json is stale; run npm run generate');
@@ -174,12 +186,12 @@ try {
   }
   const bookIds = new Set(generatedBooks.map(book => book.id));
   for (const annual of generatedReadingData.years || []) {
-    for (const record of annual.records || []) {
+    for (const record of [...(annual.records || []), ...(annual.backfills || [])]) {
       if (!bookIds.has(record.bookId)) errors.push(`reading record references missing book metadata: ${record.bookId}`);
     }
   }
-} catch {
-  // The generated-file validation above already reports missing or invalid JSON.
+} catch (error) {
+  errors.push(`failed to validate generated reading data: ${error.message}`);
 }
 for (const legacy of ['reading-data.js', 'reading-years.js', 'search-index.js']) {
   if (allFiles.includes(path.join(root, 'assets/js', legacy))) {

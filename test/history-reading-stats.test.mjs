@@ -21,7 +21,7 @@ function element(tag, children = [], className = '') {
 }
 
 test('reading notes, diaries and essays are eligible, including encoded and anchored routes', () => {
-  for (const path of ['docs/read-history/《中国通史》纪录片学习笔记', 'docs/read-history/1-《史记》/《史记·十二本纪·1五帝本纪》', 'docs/read/普通笔记', 'docs/other/若华阅读笔记', 'docs/other/若华日记', 'docs/think/think']) {
+  for (const path of ['docs/read-history/《中国通史》纪录片学习笔记', 'docs/read-history/1-《史记》/《史记·十二本纪·1五帝本纪》', 'docs/read/普通笔记', 'docs/wechat/openai-gpt-6-3-astra', 'docs/other/若华阅读笔记', 'docs/other/若华日记', 'docs/think/think']) {
     for (const route of ['#/' + path, '#/' + path + '.md', '#/' + encodeURI(path) + '?id=chapter-1']) {
       assert.equal(api.isArticle(route), true, route);
     }

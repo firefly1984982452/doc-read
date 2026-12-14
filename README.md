@@ -8,7 +8,7 @@
   [开始浏览书目](docs/library.md) [查看最近阅读](docs/latest.md)
 </div>
 
-## 最近完成
+## 最近阅读
 
 <div id="recent-reading-list" class="reading-list" aria-live="polite">
   <p class="reading-list-loading">正在读取最新阅读记录…</p>

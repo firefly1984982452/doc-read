@@ -4,7 +4,7 @@
   var toastTimer = null;
 
   function isReadingNote() {
-    return /^#\/docs\/(?:read|read-history|booklists)\//.test(global.location.hash);
+    return /^#\/docs\/(?:read|read-history|booklists|wechat)\//.test(global.location.hash);
   }
 
   function showToast(message, state) {

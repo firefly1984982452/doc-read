@@ -2,9 +2,10 @@ import { promises as fs } from 'node:fs';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildBookMetadata, noteMetadata, parseLibraryPreferences, parseYear } from './lib/reading-data.mjs';
+import { attachPendingBackfills, buildBookMetadata, noteMetadata, parseLibraryPreferences, parseYear } from './lib/reading-data.mjs';
 import { addAnnualReadingEvidence, buildFanshuReadIds, noteReadingEvidence } from './lib/fanshu-read.mjs';
 import { typoRules } from './lib/typo-rules.mjs';
+import { markBookAwards, withoutAwards } from './lib/literary-awards.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const siteUrl = 'https://firefly1984982452.github.io/doc-read/';
@@ -37,7 +38,7 @@ function plainText(markdown) {
     .replace(/```[\s\S]*?```/g, ' ')
     .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
     .replace(/\]\([^)]+\)/g, ']')
-    .replace(/[\[\]]/g, ' ')
+    .replace(/\[[茅诺]\]|[\[\]]/g, token => token.length === 1 ? ' ' : token)
     .replace(/<[^>]+>/g, ' ')
     .replace(/^[#>*+\-\d.)\s]+/gm, '')
     .replace(/[`*_~|]/g, ' ')
@@ -49,6 +50,15 @@ const markdownFiles = (await walk(path.join(root, 'docs')))
   .map((file) => path.relative(root, file).split(path.sep).join('/'))
   .filter(publicMarkdown)
   .sort((a, b) => a.localeCompare(b, 'zh-CN'));
+
+// Synchronize source labels before any catalog, search or dashboard data is derived.
+async function readSource(relative) {
+  const file = path.join(root, relative);
+  const original = await fs.readFile(file, 'utf8');
+  const marked = markBookAwards(relative, original);
+  if (marked !== original) await fs.writeFile(file, marked, 'utf8');
+  return marked;
+}
 
 await fs.mkdir(path.join(root, 'assets/js'), { recursive: true });
 await fs.mkdir(path.join(root, 'assets/data'), { recursive: true });
@@ -81,14 +91,14 @@ for (const [source, destination] of vendorFiles) {
 const noteFiles = markdownFiles.filter((file) =>
   file.startsWith('docs/read/') || file.startsWith('docs/read-history/')
 );
-const libraryMarkdown = await fs.readFile(path.join(root, 'docs/library.md'), 'utf8');
+const libraryMarkdown = await readSource('docs/library.md');
 const libraryPreferences = parseLibraryPreferences(libraryMarkdown);
 const noteSources = [];
 const fanshuNoteEvidence = new Map();
 const catalogItems = [];
 const searchItems = [];
 for (const relative of noteFiles) {
-  const markdown = await fs.readFile(path.join(root, relative), 'utf8');
+  const markdown = await readSource(relative);
   const metadata = noteMetadata(markdown, relative, libraryPreferences);
   if (relative.startsWith('docs/read/')) fanshuNoteEvidence.set(metadata.id, noteReadingEvidence(markdown));
   noteSources.push(metadata);
@@ -102,14 +112,14 @@ const catalog = [
   `共收录 ${catalogItems.length} 篇阅读笔记。此页由脚本自动生成，按标题排序；查找具体内容时也可以使用左侧全文搜索。`,
   '',
   ...catalogItems
-    .sort((a, b) => a.title.localeCompare(b.title, 'zh-CN'))
+    .sort((a, b) => withoutAwards(a.title).localeCompare(withoutAwards(b.title), 'zh-CN'))
     .map((item) => `- [${item.title}](${item.path})`),
   ''
 ].join('\n');
 await fs.writeFile(path.join(root, 'docs/catalog.md'), catalog, 'utf8');
 
 for (const relative of markdownFiles.filter((file) => !noteFiles.includes(file))) {
-  const markdown = await fs.readFile(path.join(root, relative), 'utf8');
+  const markdown = await readSource(relative);
   searchItems.push({
     title: titleFrom(markdown, path.basename(relative, '.md')),
     path: `/${relative.replace(/\.md$/, '')}`,
@@ -160,6 +170,8 @@ for (const relative of yearFiles) {
   addAnnualReadingEvidence(markdown, annualReadEvidence);
   years.push(parseYear(markdown, year, libraryPreferences));
 }
+const pendingArchive = await fs.readFile(path.join(root, 'docs/pending-archive.md'), 'utf8');
+attachPendingBackfills(years, pendingArchive, libraryPreferences);
 const fanshuModules = await Promise.all(['樊登讲书', '非凡精读馆', '李蕾讲经典'].map(async (module) =>
   JSON.parse(await fs.readFile(path.join(root, 'fanshu', `${module}.json`), 'utf8'))
 ));

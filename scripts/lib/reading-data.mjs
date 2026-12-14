@@ -1,3 +1,5 @@
+import { withoutAwards } from './literary-awards.mjs';
+
 export function normalizeReadingPath(value) {
   return String(value || '')
     .split(/[?#]/)[0]
@@ -17,6 +19,7 @@ export function noteMetadata(markdown, relativePath, libraryPreferences = new Ma
     path: `/${normalized}`,
     title,
     date,
+    ...(/^\s*<!--\s*reading-stats:\s*historical-backfill\s*-->\s*$/m.test(markdown) ? { readingStats: 'historical-backfill' } : {}),
     preference: libraryPreferences.get(normalized) || ''
   };
 }
@@ -45,7 +48,7 @@ export function parseLibraryPreferences(markdown) {
 
     const category = preferenceCategory(section, subsection);
     if (!category) continue;
-    for (const match of line.matchAll(/\[[^\]]+\]\((\/docs\/(?:read|read-history)\/[^)]+?)(?:\.md)?\)/g)) {
+    for (const match of line.matchAll(/\]\((\/docs\/(?:read|read-history)\/[^)]+?)(?:\.md)?\)/g)) {
       categories.set(normalizeReadingPath(match[1]), category);
     }
   }
@@ -67,15 +70,55 @@ export function inferPreference(record, libraryPreferences) {
 }
 
 export function matchAnnualBook(line) {
-  return line.match(/^\s*-\s+\[([^\n]+?)\]\((\/docs\/(?:read|read-history)\/[^)]+?)(?:\.md)?\)\s*$/);
+  return line.match(/^\s*(?:-|\d+\.)\s+\[([^\n]+?)\]\((\/docs\/(?:read|read-history)\/[^)]+?)(?:\.md)?\)\s*$/);
+}
+
+function annualBookRecord(recordMatch, year, month, libraryPreferences) {
+  const display = recordMatch[1].replace(/^[\s①-⑳㉑-㉟㊱-㊿]+/u, '').replace(/[📖\u200b⭐️]/gu, '').trim();
+  const label = withoutAwards(display);
+  const awardPrefix = display.slice(0, display.length - label.length);
+  const bookWordMatch = label.match(/【\s*(\d+(?:\.\d+)?)(?:\s*\/\s*\d+(?:\.\d+)?)?\s*万(?:字)?(?:[^】]*)】/);
+  const wordWan = month !== null && bookWordMatch ? Number(bookWordMatch[1]) : null;
+
+  const titleMatch = label.match(/《[^》]+》/);
+  const title = titleMatch ? titleMatch[0] : label.replace(/【[^】]*】/g, '').trim();
+  const author = titleMatch
+    ? label.slice(label.indexOf(title) + title.length).replace(/【[^】]*】/g, '').trim()
+    : '';
+  const record = {
+    bookId: normalizeReadingPath(recordMatch[2]),
+    ...(awardPrefix ? { awardPrefix } : {}),
+    year,
+    month,
+    title,
+    author,
+    wordWan,
+    path: recordMatch[2]
+  };
+  record.preference = inferPreference(record, libraryPreferences);
+  return record;
+}
+
+// The optional length is for display in the Markdown heading only.
+export function backfillHeadingYear(line) {
+  const match = line.match(/^##[ \t]+(\d{4})\s*年往年阅读补记(?:\s*[（(]月份未记[)）])?(?:\s*【\s*\d+(?:\.\d+)?\s*万字\s*】)?\s*$/);
+  return match ? Number(match[1]) : null;
 }
 
 export function parseYear(markdown, year, libraryPreferences = new Map()) {
   const months = Array(12).fill(0);
   const wordMonths = new Map();
   const records = [];
+  const backfills = [];
+  let inBackfills = false;
   let currentMonth = null;
   for (const line of markdown.split('\n')) {
+    if (/^##(?:\s|$)/.test(line)) {
+      currentMonth = null;
+      const archiveYear = backfillHeadingYear(line);
+      inBackfills = archiveYear !== null;
+      if (inBackfills && archiveYear !== year) throw new Error(`补记年份与年页不符：${line.trim()}`);
+    }
     const monthMatch = line.match(new RegExp(`^##\\s+${year}-(\\d{1,2})(?!\\d)`));
     if (monthMatch) {
       currentMonth = Number(monthMatch[1]);
@@ -87,32 +130,18 @@ export function parseYear(markdown, year, libraryPreferences = new Map()) {
 
     const recordMatch = matchAnnualBook(line);
     if (!recordMatch) continue;
-    if (!Number.isInteger(currentMonth) || currentMonth < 1 || currentMonth > 12) {
+    if (!inBackfills && (!Number.isInteger(currentMonth) || currentMonth < 1 || currentMonth > 12)) {
       throw new Error(`${year} 年存在未归入有效月份的阅读记录：${line.trim()}`);
     }
 
-    months[currentMonth - 1] += 1;
-    const label = recordMatch[1].replace(/[①②③④⑤⑥⑦⑧⑨⑩📖\u200b⭐️]/g, '').trim();
-    const bookWordMatch = label.match(/【\s*(\d+(?:\.\d+)?)(?:\s*\/\s*\d+(?:\.\d+)?)?\s*万(?:字)?(?:[^】]*)】/);
-    const wordWan = bookWordMatch ? Number(bookWordMatch[1]) : null;
-    if (wordWan !== null) wordMonths.get(currentMonth).books += wordWan;
-
-    const titleMatch = label.match(/《[^》]+》/);
-    const title = titleMatch ? titleMatch[0] : label.replace(/【[^】]*】/g, '').trim();
-    const author = titleMatch
-      ? label.slice(label.indexOf(title) + title.length).replace(/【[^】]*】/g, '').trim()
-      : '';
-    const record = {
-      bookId: normalizeReadingPath(recordMatch[2]),
-      year,
-      month: currentMonth,
-      title,
-      author,
-      wordWan,
-      path: recordMatch[2]
-    };
-    record.preference = inferPreference(record, libraryPreferences);
-    records.push(record);
+    const record = annualBookRecord(recordMatch, year, currentMonth, libraryPreferences);
+    if (inBackfills) {
+      backfills.push(record);
+    } else {
+      months[currentMonth - 1] += 1;
+      if (record.wordWan !== null) wordMonths.get(currentMonth).books += record.wordWan;
+      records.push(record);
+    }
   }
 
   const wordParts = [...wordMonths.values()]
@@ -128,8 +157,31 @@ export function parseYear(markdown, year, libraryPreferences = new Map()) {
     wordEquation: wordParts.length ? `${wordParts.join('+')}=${wordWan}万字` : '',
     calculatedWordWan,
     months,
+    ...(backfills.length ? { backfills } : {}),
     records
   };
+}
+
+export function pendingBackfillYear(markdown) {
+  const marker = markdown.match(/^<!--[ \t]*backfill-year:[ \t]*(\d{4})[ \t]*-->[ \t]*$/m);
+  return marker ? Number(marker[1]) : null;
+}
+
+// The page marker gives the entry year even when headings group books by reading year.
+export function attachPendingBackfills(years, markdown, libraryPreferences = new Map()) {
+  const pageYear = pendingBackfillYear(markdown);
+  for (const section of markdown.split(/(?=^##[ \t])/m)) {
+    const lines = section.split('\n');
+    const matches = lines.map(matchAnnualBook).filter(Boolean);
+    if (!matches.length) continue;
+    const year = pageYear ?? backfillHeadingYear(lines[0]);
+    const annual = years.find(item => item.year === year);
+    if (!annual) throw new Error(`待发布书目缺少对应补记年份的年页：${lines[0]}`);
+    const backfills = (annual.backfills ||= []);
+    for (const match of matches) {
+      backfills.push(annualBookRecord(match, year, null, libraryPreferences));
+    }
+  }
 }
 
 export function buildBookMetadata(notes, years) {
@@ -140,9 +192,25 @@ export function buildBookMetadata(notes, years) {
     readings: []
   }]));
 
+  const archivedIds = new Set(years.flatMap((year) => (year.backfills || []).map((record) => record.bookId)));
   for (const annual of years) {
+    const backfillIds = new Set();
+    for (const record of annual.backfills || []) {
+      const book = books.get(record.bookId);
+      if (!book || book.readingStats !== 'historical-backfill') {
+        throw new Error(`补记年表条目缺少带补记标记的笔记：${record.bookId}`);
+      }
+      if (backfillIds.has(book.id)) throw new Error(`年表重复收录补记：${book.id}`);
+      backfillIds.add(book.id);
+      (book.backfillYears ||= []).push(annual.year);
+      if (!book.author && record.author) book.author = record.author;
+      if (!book.preference && record.preference) book.preference = record.preference;
+    }
     for (const record of annual.records) {
       const id = record.bookId || normalizeReadingPath(record.path);
+      if (backfillIds.has(id) || (books.get(id)?.readingStats === 'historical-backfill' && !archivedIds.has(id))) {
+        throw new Error(`往年补记不能列入普通月份，请核对年表条目：${id}`);
+      }
       const book = books.get(id) || {
         id,
         path: `/${id}`,
@@ -162,6 +230,6 @@ export function buildBookMetadata(notes, years) {
   }
 
   return [...books.values()].sort((a, b) =>
-    a.title.localeCompare(b.title, 'zh-CN') || a.id.localeCompare(b.id, 'zh-CN')
+    withoutAwards(a.title).localeCompare(withoutAwards(b.title), 'zh-CN') || a.id.localeCompare(b.id, 'zh-CN')
   );
 }

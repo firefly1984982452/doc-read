@@ -1,4 +1,4 @@
-import { matchAnnualBook, normalizeReadingPath } from './reading-data.mjs';
+import { backfillHeadingYear, matchAnnualBook, normalizeReadingPath, pendingBackfillYear } from './reading-data.mjs';
 
 const sameWorkById = new Map([
   ['588', 'docs/read/托马斯·弗里德曼《谢谢你迟到了》'],
@@ -19,6 +19,22 @@ const differentWorkIds = new Set([
 ]);
 // The first-person reflection on 《主角》 explicitly recalls reading and rereading 《活着》.
 const verifiedReadMentions = new Map([['活着', 'docs/read/陈彦《主角》']]);
+// Preserve the evidence behind the Fanshu list separately from the public notes.
+// These retrospective notes have confirmed dates but no regular annual entry.
+// The last three annual entries record book lengths, not confirmed completions.
+const supplementalEvidence = new Map([
+  ['docs/read/刘慈欣《三体》', true],
+  ['docs/read/卫蓝《反本能》', true],
+  ['docs/read/古典《跃迁》', true],
+  ['docs/read/安托万·德·圣埃克苏佩里《小王子》', true],
+  ['docs/read/斯蒂芬·茨威格《一个陌生女人的来信》', true],
+  ['docs/read/林海音《城南旧事》', true],
+  ['docs/read/祈祷君《开端》', true],
+  ['docs/read/马伯庸《显微镜下的大明》', true],
+  ['docs/read/冯至《杜甫传》', false],
+  ['docs/read/吉川忠夫《颜真卿传》', false],
+  ['docs/read/彼得·德鲁克《卓有成效的管理者》', false]
+]);
 const incomplete = /(?:未读|没读完|未完成|尚未|在读|待阅读|弃读|已弃|停止阅读|暂停阅读)/;
 
 export function noteReadingEvidence(markdown) {
@@ -37,7 +53,12 @@ export function noteReadingEvidence(markdown) {
 }
 
 export function addAnnualReadingEvidence(markdown, annualReads) {
+  if (pendingBackfillYear(markdown) !== null) return;
+  let inBackfills = false;
   for (const line of markdown.split('\n')) {
+    if (/^##(?:\s|$)/.test(line)) inBackfills = backfillHeadingYear(line) !== null;
+    // A link to a retrospective note does not establish that its book was finished.
+    if (inBackfills) continue;
     const match = matchAnnualBook(line);
     if (!match) continue;
     const [, label, path] = match;
@@ -58,7 +79,7 @@ export function buildFanshuReadIds(books, noteEvidence, annualReads) {
   const completedTitles = new Set();
 
   for (const [id, { complete, datedSession }] of noteEvidence) {
-    if (!(complete ?? annualReads.get(id) ?? datedSession)) continue;
+    if (!(complete ?? supplementalEvidence.get(id) ?? annualReads.get(id) ?? datedSession)) continue;
     completedNotes.add(id);
     const title = id.split('/').at(-1).match(/《([^》]+)》/)?.[1];
     if (title) completedTitles.add(normalizeTitle(title));

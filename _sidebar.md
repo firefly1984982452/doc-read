@@ -27,8 +27,11 @@
   - [中国通史](/docs/read-history/《中国通史》纪录片学习笔记.md)
   - [世界通史](/docs/read-history/《世界通史》纪录片学习笔记.md)
 
-- **书单**
-  - [许飞的书单](/docs/booklists/许飞的书单.md)
+- **其他**
+  - 书单
+    - [许飞的书单](/docs/booklists/许飞的书单.md)
+  - 微信公众号文章
+    - [OpenAI 发布 GPT6.3 毁灭你与你何干](/docs/wechat/openai-gpt-6-3-astra.md)
 
 - **专题阅读**
   - [《黄帝内经》](/docs/read/徐文兵、梁冬《黄帝内经》.md)
@@ -39,6 +42,7 @@
   - [《后汉书》](/docs/read-history/3-《后汉书》/《后汉书·本纪·1光武帝纪》.md)
 
 - **年度归档**
+  - [待发布](/docs/pending-archive.md)
   - [正在读取年份…](#)
 
 - **关于**

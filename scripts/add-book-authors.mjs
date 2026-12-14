@@ -1,6 +1,7 @@
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { withoutAwards } from './lib/literary-awards.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const readDirectory = path.join(root, 'docs/read');
@@ -46,6 +47,7 @@ function cleanReportLabel(value) {
 }
 
 function authorBeforeTitle(value) {
+  value = withoutAwards(value);
   const titleIndex = value.indexOf('《');
   if (titleIndex < 1) return '';
   return value
@@ -61,11 +63,14 @@ function headingFrom(markdown) {
 }
 
 function targetHeading(current, author) {
+  const plain = withoutAwards(current);
+  const awards = current.slice(0, current.length - plain.length);
+  current = plain;
   const titleIndex = current.indexOf('《');
-  if (titleIndex < 0) return `${author}${current}`;
+  if (titleIndex < 0) return `${awards}${author}${current}`;
   const leading = current.slice(0, titleIndex).trim();
   const sequence = leading.match(/^(\d+)(?:[.\u3001\s]|$)/)?.[1];
-  return `${sequence ? `${sequence} ` : ''}${author}${current.slice(titleIndex)}`;
+  return `${awards}${sequence ? `${sequence} ` : ''}${author}${current.slice(titleIndex)}`;
 }
 
 function countBookTitles(value) {

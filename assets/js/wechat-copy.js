@@ -215,6 +215,15 @@
       applyStyles(caption, { display: 'block', color: '#b2b2b2', fontSize: '12px', fontWeight: '400', lineHeight: '1.75', textAlign: 'center', textIndent: '0', margin: '0' });
     });
 
+    // Resolve the accent before sanitizing the class that distinguishes a tale from its heading.
+    if (options.inlineFairyTaleTitles) {
+      var titles = article.querySelectorAll('h3 .fairy-tale-title, h4 .fairy-tale-title');
+      if (titles.length) {
+        var accent = window.getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#8b22e8';
+        titles.forEach(function (title) { title.style.color = accent; });
+      }
+    }
+
     article.querySelectorAll('*').forEach(function (element) {
       sanitizeAttributes(element, options.stripInlineStyles);
     });
@@ -293,6 +302,7 @@
     var article = prepareArticle(source, {
       excludeHistoryMetadata: isChinaHistory,
       excludeHistoryReflectionSection: isChinaHistory,
+      inlineFairyTaleTitles: true,
       excludePoemSources: true
     });
 
@@ -509,7 +519,11 @@
       var tag = String(node.tagName || '').toUpperCase();
       if (/^(BUTTON|SCRIPT|STYLE|NOSCRIPT)$/.test(tag)) return '';
       if (tag === 'BR') return '\n';
-      if (tag === 'IMG') return node.getAttribute && node.getAttribute('alt') ? node.getAttribute('alt') : '';
+      if (tag === 'IMG') {
+        var alt = node.getAttribute && node.getAttribute('alt') || '';
+        var caption = node.nextElementSibling;
+        return caption && caption.textContent.trim() === alt.trim() ? '' : alt;
+      }
 
       var text = Array.from(node.childNodes || []).map(walk).join('');
       if (tag === 'LI') return '- ' + text.trim() + '\n';
@@ -772,7 +786,7 @@
   }
 
   function updateVisibility() {
-    var isReadingNote = /^#\/docs\/(?:read|read-history|booklists)\//.test(window.location.hash);
+    var isReadingNote = /^#\/docs\/(?:read|read-history|booklists|wechat)\//.test(window.location.hash);
     if (tools) tools.hidden = !isReadingNote;
     else {
       [wechatButton, zhihuButton].forEach(function (copyButton) {
