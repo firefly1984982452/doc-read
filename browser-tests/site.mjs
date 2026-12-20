@@ -690,7 +690,8 @@ test('Li Bai poem cards retain styling, fill available rows and wrap without sit
   assert.equal(paper.tag, 'SECTION', 'grid paper lives on the paste-compatible outer wrapper');
   assert.equal(paper.background, 'rgb(255, 255, 255)');
   assert.equal(paper.image, copied.paperImage, 'copy retains the blog grid pattern without external stylesheets');
-  assert.equal(paper.size, '40px 40px, 40px 40px');
+  // CSSOM may serialize the shared grid size once or once per gradient.
+  assert.match(paper.size, /^40px 40px(?:, 40px 40px)?$/);
   assert.equal(paper.articleBackground, 'rgba(0, 0, 0, 0)', 'the article does not cover the grid paper');
   assert.deepEqual(paper.headingColors, copied.headingColors, 'stage and numbered subheadings keep their visible blog colors');
 
@@ -1014,7 +1015,7 @@ test('Li Bai poem grids follow their H2 fold state while WeChat copying retains 
 test('WeChat keeps fairy-tale names purple within dark chapter and introduction headings', async t => {
   const page = await pageFor(t);
   await page.goto(origin + '/#/docs/read/' + encodeURIComponent('青柳碧人《小红帽在旅行中遇见了……》'));
-  await page.waitForFunction(() => window.DocReadArticleCopy && document.querySelector('.markdown-section h4 .fairy-tale-title'));
+  await page.waitForFunction(() => window.DocReadArticleCopy && document.querySelector('.reading-note-page .markdown-section h4 .fairy-tale-title'));
   const result = await page.evaluate(() => {
     const source = document.querySelector('.markdown-section');
     const name = source.querySelector('h3 .fairy-tale-title');
@@ -1258,6 +1259,34 @@ test('library subheadings also receive expanded compact fold controls', async t 
   await buttons.first().click();
   await page.waitForFunction(() => document.querySelector('.markdown-section > h3').nextElementSibling.hidden);
   assert.equal(await page.locator('.markdown-section > h3').nth(1).isVisible(), true);
+});
+
+test('WeChat omits standalone review sources while preserving prose, other links and the blog', async t => {
+  const page = await pageFor(t);
+  await page.goto(origin + '/#/docs/read/' + encodeURIComponent('王梓夫《向土地下跪》'));
+  await page.locator('#wechat-copy').waitFor({ state: 'visible' });
+  const result = await page.locator('.markdown-section').evaluate(source => {
+    const { buildWechatPayload, buildZhihuPayload } = window.DocReadArticleCopy;
+    const link = [...source.querySelectorAll('p > a')].find(a => a.textContent.trim() === '原有文字出处');
+    const before = source.outerHTML;
+    const wechat = buildWechatPayload(source);
+    const zhihu = buildZhihuPayload(source);
+    const sample = document.createElement('article');
+    sample.innerHTML = '<h2>五、读后感</h2><p>参见<a href="https://example.org/inline">原有文字出处</a></p>' +
+      '<p><a href="https://example.org/source">原有出处</a></p><p><a href="https://example.org/book">书评</a></p>' +
+      '<h2>六、附录</h2><p><a href="https://example.org/other">原有文字出处</a></p>';
+    return { wechat, href: link.href, unchanged: before === source.outerHTML,
+      zhihuHasSource: zhihu.html.includes(link.href), sample: buildWechatPayload(sample) };
+  });
+  assert.ok(result.unchanged && result.zhihuHasSource);
+  for (const format of [result.wechat.html, result.wechat.text]) {
+    assert.doesNotMatch(format, /原有文字出处/);
+    assert.ok(!format.includes(result.href));
+    assert.match(format, /这也是我第一次接受一个一语双关的标题/);
+  }
+  assert.doesNotMatch(result.sample.html, /example\.org\/source/);
+  assert.doesNotMatch(result.sample.text, /原有出处/);
+  for (const path of ['inline', 'book', 'other']) assert.ok(result.sample.html.includes('https://example.org/' + path));
 });
 
 test('article copy includes folded content and reports clipboard denial', async t => {

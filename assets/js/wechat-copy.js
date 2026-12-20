@@ -566,11 +566,12 @@
     });
   }
 
+  function headingName(heading) {
+    return heading.textContent.trim().replace(/^[一二三四五六七八九十百零〇0-9]+[\s、.．:：)）-]*\s*/, '');
+  }
+
   // Keep bibliographic details in the source; simplify the platform exports.
   function simplifyWechatBookInfo(article) {
-    function headingName(heading) {
-      return heading.textContent.trim().replace(/^[一二三四五六七八九十百零〇0-9]+[\s、.．:：)）-]*\s*/, '');
-    }
     Array.from(article.querySelectorAll('h2')).forEach(function (heading) {
       if (headingName(heading) !== '书籍信息') return;
       var prefix = heading.textContent.trim().slice(0, -'书籍信息'.length);
@@ -598,6 +599,23 @@
     });
   }
 
+  function removeWechatReviewSources(article) {
+    var inReview = false;
+    Array.from(article.children).forEach(function (node) {
+      if (/^H[12]$/.test(node.tagName)) {
+        inReview = headingName(node) === '读后感';
+        return;
+      }
+      if (!inReview || node.tagName !== 'P') return;
+      // Only omit a standalone provenance link, never prose containing a link.
+      var link = node.querySelector(':scope > a:only-child');
+      if (link && /^原有(?:文字)?出处$/.test(link.textContent.trim()) &&
+          node.textContent.trim() === link.textContent.trim() && !link.querySelector('img')) {
+        node.remove();
+      }
+    });
+  }
+
   function buildWechatPayload(source) {
     var article = styleArticle(source);
     var title = article.querySelector('h1');
@@ -609,6 +627,7 @@
       first.style.textAlign = 'left';
     }
     simplifyWechatBookInfo(article);
+    removeWechatReviewSources(article);
     inlineTextTypography(article, '16px', READING_FONT, '400', article.style.color);
     return {
       html: '<section style="background-color:#ffffff;background-image:linear-gradient(rgba(112,75,145,.075) 1px,transparent 1px),linear-gradient(90deg,rgba(112,75,145,.075) 1px,transparent 1px);background-size:40px 40px;background-position:0 0;background-repeat:repeat;max-width:677px;margin:0 auto;padding:0;">' + article.outerHTML + '</section>',

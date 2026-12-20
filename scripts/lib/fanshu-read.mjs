@@ -30,7 +30,6 @@ const supplementalEvidence = new Map([
   ['docs/read/斯蒂芬·茨威格《一个陌生女人的来信》', true],
   ['docs/read/林海音《城南旧事》', true],
   ['docs/read/祈祷君《开端》', true],
-  ['docs/read/马伯庸《显微镜下的大明》', true],
   ['docs/read/冯至《杜甫传》', false],
   ['docs/read/吉川忠夫《颜真卿传》', false],
   ['docs/read/彼得·德鲁克《卓有成效的管理者》', false]

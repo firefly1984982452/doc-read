@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { attachPendingBackfills, buildBookMetadata, noteMetadata, parseLibraryPreferences, parseYear } from './lib/reading-data.mjs';
 import { typoRules } from './lib/typo-rules.mjs';
 import { optionalSectionIssues } from './lib/optional-sections.mjs';
+import { bookInfoIssues } from './lib/book-info.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ignoredDirectories = new Set(['.git', 'node_modules', 'reports']);
@@ -52,6 +53,7 @@ for (const file of readingFiles) {
   const relative = path.relative(root, file).split(path.sep).join('/');
   const contents = await fs.readFile(file, 'utf8');
   for (const issue of optionalSectionIssues(contents)) errors.push(relative + ' ' + issue);
+  for (const issue of bookInfoIssues(contents)) errors.push(relative + ' ' + issue);
   const h1Count = contents.split('\n').filter((line) => /^#\s+/.test(line)).length;
   for (const match of contents.matchAll(/^[ \t]*[-*+][ \t]+阅读状态[ \t]*[：:]([^\r\n]*)/gm)) {
     if (match[1].trim() !== '弃读') errors.push(`${relative} 仅明确弃读时保留“阅读状态：弃读”，其他情况请删除整行`);
