@@ -146,11 +146,10 @@ test('a generated site indexes the article and produces consistent archive-only 
   for (const part of ['scripts','assets/js','assets/css']) {
     await fs.cp(join(source,part),join(tmp,part),{recursive:true});
   }
-  for (const part of ['assets/data','docs/years','docs/read','fanshu']) await fs.mkdir(join(tmp,part),{recursive:true});
+  for (const part of ['assets/data','docs/years','docs/read']) await fs.mkdir(join(tmp,part),{recursive:true});
   await fs.symlink(join(source,'node_modules'),join(tmp,'node_modules'),'dir');
   await fs.copyFile(join(source,'assets/data/legacy-routes.js'),join(tmp,'assets/data/legacy-routes.js'));
   await fs.writeFile(join(tmp,'index.html'),'<html lang="zh-CN"></html>');
-  for (const cat of ['樊登讲书','非凡精读馆','李蕾讲经典']) await fs.writeFile(join(tmp,'fanshu',cat+'.json'),'[]');
   await fs.writeFile(join(tmp,'docs/library.md'),'# 书库');
   await fs.writeFile(join(tmp,'docs/catalog.md'),'# 目录');
   await fs.writeFile(join(tmp,oldNote+'.md'),'# 某作者《旧书》\n\ndate: 2026-12-10\n\n<!-- reading-stats: historical-backfill -->\n\n- 阅读日期：2026 年\n\n独特检索词');
@@ -158,6 +157,7 @@ test('a generated site indexes the article and produces consistent archive-only 
   await fs.writeFile(join(tmp,'docs/years/2026.md'),monthBook);
   await fs.writeFile(join(tmp,'docs/pending-archive.md'),['# 待发布',section,oldLink].join('\n'));
   await promisify(execFile)(process.execPath,['scripts/generate-site.mjs'],{cwd:tmp});
+  await assert.rejects(fs.lstat(join(tmp,'fanshu')), {code:'ENOENT'});
   const read = name => fs.readFile(join(tmp,name),'utf8');
   assert.match(await read('docs/catalog.md'),/某作者《旧书》/);
   const idx = JSON.parse(await read('assets/data/search-index.json'));

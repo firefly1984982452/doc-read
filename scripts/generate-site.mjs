@@ -172,11 +172,47 @@ for (const relative of yearFiles) {
 }
 const pendingArchive = await fs.readFile(path.join(root, 'docs/pending-archive.md'), 'utf8');
 attachPendingBackfills(years, pendingArchive, libraryPreferences);
-const fanshuModules = await Promise.all(['樊登讲书', '非凡精读馆', '李蕾讲经典'].map(async (module) =>
-  JSON.parse(await fs.readFile(path.join(root, 'fanshu', `${module}.json`), 'utf8'))
-));
-const fanshuReadIds = buildFanshuReadIds(fanshuModules.flat(2), fanshuNoteEvidence, annualReadEvidence);
-await fs.writeFile(path.join(root, 'fanshu/已读.json'), `${JSON.stringify(fanshuReadIds)}\n`, 'utf8');
+
+// Only a local checkout can opt in to syncing the independent Fanshu catalog.
+async function syncFanshuReadIds() {
+  const stat = file => fs.lstat(file).catch(error => {
+    if (error.code !== 'ENOENT') throw error;
+  });
+  const git = path.join(root, '.git');
+  const config = path.join(git, 'info', 'fanshu.json');
+  if (!(await stat(git))?.isDirectory() || !(await stat(path.dirname(config)))?.isDirectory() ||
+      !(await stat(config))?.isFile()) return;
+
+  const { catalogDir, previewDir } = JSON.parse(await fs.readFile(config, 'utf8'));
+  const names = ['樊登讲书.json', '非凡精读馆.json', '李蕾讲经典.json'];
+  const targets = [];
+  for (const dir of new Set(previewDir === undefined ? [catalogDir] : [catalogDir, previewDir])) {
+    if (!path.isAbsolute(dir) || !(await stat(path.resolve(dir)))?.isDirectory()) {
+      throw new Error(`帆书目录须为已存在的绝对目录：${dir}`);
+    }
+    const base = await fs.realpath(path.resolve(dir));
+    for (const name of names) {
+      if (!(await stat(path.join(base, name)))?.isFile()) throw new Error(`帆书目录缺少普通文件：${base}/${name}`);
+    }
+    const file = path.join(base, '已读.json');
+    const current = await stat(file);
+    if (current && !current.isFile()) throw new Error(`拒绝覆盖非普通文件：${file}`);
+    targets.push(file);
+  }
+  const modules = await Promise.all(names.map(async name =>
+    JSON.parse(await fs.readFile(path.join(path.dirname(targets[0]), name), 'utf8'))
+  ));
+  const ids = buildFanshuReadIds(modules.flat(2), fanshuNoteEvidence, annualReadEvidence);
+  const text = `${JSON.stringify(ids)}\n`;
+  for (const file of targets) {
+    const tmp = `${file}.${process.pid}.tmp`;
+    await fs.writeFile(tmp, text, { flag: 'wx' });
+    try { await fs.rename(tmp, file); }
+    finally { await fs.rm(tmp, { force: true }); }
+  }
+}
+await syncFanshuReadIds();
+
 const books = buildBookMetadata(noteSources, years);
 await fs.writeFile(
   path.join(root, 'assets/data/reading-data.json'),

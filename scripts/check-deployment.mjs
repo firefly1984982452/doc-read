@@ -24,7 +24,6 @@ for (const relative of [
   'robots.txt',
   'site.webmanifest',
   'sitemap.xml',
-  'fanshu/已读.json',
   'assets/data/reading-data.json',
   'assets/data/reading-years.json',
   'assets/data/book-metadata.json',
