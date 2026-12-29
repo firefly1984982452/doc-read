@@ -1037,7 +1037,7 @@ body[data-page="docs/pending-archive.md"] .task-list-item input:checked::after {
 .reading-note-page .markdown-section > ol > li :is(ul, ol) { list-style-position: outside; text-indent: 0; }
 /* Article typography; navigation retains its own scale. */
 :is(.reading-note-page, .ruohua-note-page) .markdown-section h2 { font-size: 18px; }
-:is(.reading-note-page, .ruohua-note-page) .markdown-section h3 { font-size: 16px; }
+:is(.reading-note-page, .ruohua-note-page) .markdown-section h3 { font-size: 20px; }
 :is(.reading-note-page, .ruohua-note-page) .markdown-section {
   font-size: 16px;
   line-height: 1.75;
