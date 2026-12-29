@@ -83,8 +83,13 @@ test('pending archive separates school grades from dated books and restarts numb
   assert.equal(await article.locator(noteSelector).filter({
     hasText: /《(?:格林童话|安徒生童话|海的女儿|一千零一夜)》/u
   }).count(), 0);
-  assert.equal(await booksIn('初三').filter({ hasText: '《先知》纪伯伦' }).count(), 1);
-  assert.equal(counts.get('2014 年'), 14);
+  const prophet = booksIn('初三').filter({ hasText: '《先知》纪伯伦' });
+  assert.equal(await prophet.count(), 1);
+  const archive = await readFile(new URL('../docs/pending-archive.md', import.meta.url), 'utf8');
+  const synced = [...archive.matchAll(/^\d+\. \[x\] \[📖.*?\]\((\/docs\/read\/.*)\.md\)$/gmu)].map(match => match[1]);
+  const marked = article.locator('li:has(input[type="checkbox"]:checked:disabled) a[href^="#/docs/read/"]');
+  assert.deepEqual(await marked.evaluateAll(links => links.map(link => decodeURI(link.hash.slice(1)))), synced);
+  assert.equal(counts.get('2014 年'), 15);
   assert.equal(counts.get('2015 年'), 6);
   assert.equal(counts.get('2016 年'), 5);
   const huozhe = booksIn('2014 年').filter({ hasText: '《活着》' });

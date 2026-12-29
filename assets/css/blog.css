@@ -983,6 +983,32 @@ body[data-page="docs/library.md"] .markdown-section li:has(a + a) a[href^="#/doc
 body:is([data-page^="docs/years/"], [data-page="docs/pending-archive.md"]) .markdown-section > :is(ul, ol):has(a:is([href^="#/docs/read/"], [href^="#/docs/read-history/"])) > li + li {
   margin-block-start: .6em;
 }
+body[data-page="docs/pending-archive.md"] .markdown-section ol > .task-list-item {
+  position: relative;
+}
+body[data-page="docs/pending-archive.md"] .task-list-item input[type="checkbox"]:checked {
+  position: absolute;
+  inset-inline-start: -2.65em;
+  top: calc((1lh - 1em) / 2);
+  margin: 0;
+  width: 1em;
+  height: 1em;
+  font: inherit;
+  appearance: none;
+  border-radius: .2em;
+  background: var(--accent);
+  color: var(--surface);
+  display: grid;
+  place-content: center;
+}
+body[data-page="docs/pending-archive.md"] .task-list-item input:checked::after {
+  content: "";
+  width: .26em;
+  height: .52em;
+  border: solid currentColor;
+  border-width: 0 .13em .13em 0;
+  transform: translateY(-.06em) rotate(45deg);
+}
 .reading-note-page .markdown-section > p.reading-body-paragraph { text-indent: 2em; }
 /* Spreadsheet-derived note lines retain their formatting and gain visible outline levels. */
 .reading-note-page .markdown-section .history-outline-line {

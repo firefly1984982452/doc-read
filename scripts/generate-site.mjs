@@ -37,6 +37,7 @@ function plainText(markdown) {
   return markdown
     .replace(/```[\s\S]*?```/g, ' ')
     .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
+    .replace(/^\d+\.\s+\[[xX ]\]\s+(?=\[📖)/gm, '')
     .replace(/\]\([^)]+\)/g, ']')
     .replace(/\[[茅诺]\]|[\[\]]/g, token => token.length === 1 ? ' ' : token)
     .replace(/<[^>]+>/g, ' ')

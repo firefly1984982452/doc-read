@@ -70,7 +70,7 @@ export function inferPreference(record, libraryPreferences) {
 }
 
 export function matchAnnualBook(line) {
-  return line.match(/^\s*(?:-|\d+\.)\s+\[([^\n]+?)\]\((\/docs\/(?:read|read-history)\/[^)]+?)(?:\.md)?\)\s*$/);
+  return line.match(/^\s*(?:-|\d+\.)\s+(?:\[[xX ]\]\s+)?\[([^\n]+?)\]\((\/docs\/(?:read|read-history)\/[^)]+?)(?:\.md)?\)\s*$/);
 }
 
 function annualBookRecord(recordMatch, year, month, libraryPreferences) {

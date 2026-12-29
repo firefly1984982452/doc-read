@@ -50,6 +50,17 @@ test('printed backfill totals and 25 numbered book lengths stay out of all readi
     /补记年份与年页不符/);
 });
 
+test('publication checkboxes preserve archive metadata and literary awards', () => {
+  const link = '[📖[茅][诺]《蛙》莫言【27万】](/docs/read/莫言《蛙》.md)';
+  const read = prefix => {
+    const annual = parseYear(monthBook, 2026);
+    attachPendingBackfills([annual], section + '\n1. ' + prefix + link);
+    return annual.backfills;
+  };
+  assert.equal(read('')[0].awardPrefix, '[茅][诺]');
+  assert.deepEqual(read('[x] '), read(''));
+});
+
 test('reading-year groups and an undated group keep their original backfill year', () => {
   const annual = parseYear(monthBook, 2026);
   const legacy = parseYear(monthBook, 2026);
