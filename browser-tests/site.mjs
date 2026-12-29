@@ -617,6 +617,7 @@ test('Li Bai poem cards retain styling, fill available rows and wrap without sit
     const bodyTypography = { text: bodyParagraph.textContent, font: getComputedStyle(bodyParagraph).fontFamily,
       weight: getComputedStyle(bodyParagraph).fontWeight };
     return { ...payload, cards, headingColors, bodyTypography, paperImage: getComputedStyle(source).backgroundImage,
+      paperSize: getComputedStyle(source).backgroundSize,
       unchanged: before === source.outerHTML,
       documentWidth: document.documentElement.scrollWidth, viewportWidth: window.innerWidth };
   });
@@ -696,7 +697,8 @@ test('Li Bai poem cards retain styling, fill available rows and wrap without sit
   assert.equal(paper.background, 'rgb(255, 255, 255)');
   assert.equal(paper.image, copied.paperImage, 'copy retains the blog grid pattern without external stylesheets');
   // CSSOM may serialize the shared grid size once or once per gradient.
-  assert.match(paper.size, /^40px 40px(?:, 40px 40px)?$/);
+  assert.match(paper.size, /^20px 20px(?:, 20px 20px)?$/);
+  assert.equal(paper.size, copied.paperSize, 'WeChat and the blog use the same grid spacing');
   assert.equal(paper.articleBackground, 'rgba(0, 0, 0, 0)', 'the article does not cover the grid paper');
   assert.deepEqual(paper.headingColors, copied.headingColors, 'stage and numbered subheadings keep their visible blog colors');
 

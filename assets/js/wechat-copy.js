@@ -617,6 +617,9 @@
   }
 
   function buildWechatPayload(source) {
+    // WeChat needs the blog's grid spacing inline, without the site stylesheet.
+    var gridSize = window.getComputedStyle(source).backgroundSize.split(',')[0].trim();
+    if (!/^\d+px \d+px$/.test(gridSize)) gridSize = '20px 20px';
     var article = styleArticle(source);
     var title = article.querySelector('h1');
     if (title) title.remove();
@@ -630,7 +633,7 @@
     removeWechatReviewSources(article);
     inlineTextTypography(article, '16px', READING_FONT, '400', article.style.color);
     return {
-      html: '<section style="background-color:#ffffff;background-image:linear-gradient(rgba(112,75,145,.075) 1px,transparent 1px),linear-gradient(90deg,rgba(112,75,145,.075) 1px,transparent 1px);background-size:40px 40px;background-position:0 0;background-repeat:repeat;max-width:677px;margin:0 auto;padding:0;">' + article.outerHTML + '</section>',
+      html: '<section style="background-color:#ffffff;background-image:linear-gradient(rgba(112,75,145,.075) 1px,transparent 1px),linear-gradient(90deg,rgba(112,75,145,.075) 1px,transparent 1px);background-size:' + gridSize + ';background-position:0 0;background-repeat:repeat;max-width:677px;margin:0 auto;padding:0;">' + article.outerHTML + '</section>',
       text: articlePlainText(article)
     };
   }

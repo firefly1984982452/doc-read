@@ -53,7 +53,7 @@ const header = `
     <h1 style="color: ${palette.ink}; font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif; font-size: 30px; font-weight: 750; line-height: 1.4; margin: 0;">${title}</h1>
   </section>`;
 
-const article = `<section style="background-color: #fff; background-image: linear-gradient(rgba(112,75,145,.075) 1px, transparent 1px), linear-gradient(90deg, rgba(112,75,145,.075) 1px, transparent 1px); background-size: 40px 40px; color: ${palette.text}; font-family: 'Noto Serif SC', 'Songti SC', STSong, serif; padding: 30px 24px 48px;">${header}${body}</section>`;
+const article = `<section style="background-color: #fff; background-image: linear-gradient(rgba(112,75,145,.075) 1px, transparent 1px), linear-gradient(90deg, rgba(112,75,145,.075) 1px, transparent 1px); background-size: 20px 20px; color: ${palette.text}; font-family: 'Noto Serif SC', 'Songti SC', STSong, serif; padding: 30px 24px 48px;">${header}${body}</section>`;
 
 const html = `<!doctype html>
 <html lang="zh-CN">
