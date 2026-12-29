@@ -730,7 +730,7 @@ body:not(.close) .content { left: var(--sidebar-width); }
   background-image:
     linear-gradient(var(--grid-line) 1px, transparent 1px),
     linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
-  background-size: 40px 40px;
+  background-size: 20px 20px;
   box-shadow: var(--shadow);
   color: var(--text);
   line-height: 1.85;
